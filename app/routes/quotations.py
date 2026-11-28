@@ -254,6 +254,8 @@ def create_quotation():
     today = date.today()
     return render_template(
         "app/quotations/form.html",
+        mode="create",
+        quotation=None,
         biz=biz,
         customers=customers,
         products=products,
@@ -261,6 +263,155 @@ def create_quotation():
         suggested_number=suggested,
         default_date=today.isoformat(),
         default_expiry=(today + timedelta(days=14)).isoformat(),
+    )
+
+
+@quotations_bp.route("/<int:quotation_id>/edit", methods=["GET", "POST"])
+@login_required
+@active_business_required
+def edit_quotation(quotation_id: int):
+    biz = current_user.get_active_business()
+    qt = Quotation.query.filter_by(id=quotation_id, business_id=biz.id).first_or_404()
+    if qt.status in ("converted", "rejected"):
+        flash("Converted or rejected quotations cannot be edited.", "warning")
+        return redirect(url_for("quotations.detail_quotation", quotation_id=qt.id))
+
+    customers = Customer.query.filter_by(business_id=biz.id).order_by(Customer.name.asc()).all()
+    products = Product.query.filter_by(business_id=biz.id).order_by(Product.name.asc()).all()
+
+    if request.method == "POST":
+        new_num = clean_str(request.form.get("quotation_number"), 64) or qt.quotation_number
+        dup = Quotation.query.filter(
+            Quotation.business_id == biz.id,
+            Quotation.quotation_number == new_num,
+            Quotation.id != qt.id,
+        ).first()
+        if dup:
+            flash(f"Quotation number '{new_num}' already exists.", "danger")
+            return redirect(url_for("quotations.edit_quotation", quotation_id=qt.id))
+
+        customer_id_raw = request.form.get("customer_id")
+        customer = None
+        if customer_id_raw and str(customer_id_raw).isdigit():
+            customer = Customer.query.filter_by(id=int(customer_id_raw), business_id=biz.id).first()
+
+        customer_name = clean_str(request.form.get("customer_name"), 140) or (customer.name if customer else "")
+        if not customer_name:
+            flash("Customer name is required.", "danger")
+            return redirect(url_for("quotations.edit_quotation", quotation_id=qt.id))
+
+        customer_gstin = clean_str(request.form.get("customer_gstin"), 20).upper()
+        if customer_gstin and not is_valid_gstin(customer_gstin):
+            flash("Buyer GSTIN format is invalid.", "danger")
+            return redirect(url_for("quotations.edit_quotation", quotation_id=qt.id))
+
+        raw_items = _extract_raw_items(request.form)
+        if not raw_items:
+            flash("Add at least one product or service line item.", "danger")
+            return redirect(url_for("quotations.edit_quotation", quotation_id=qt.id))
+
+        is_gst = bool(request.form.get("is_gst_enabled"))
+        pos = clean_str(request.form.get("place_of_supply"), 80) or clean_str(request.form.get("customer_state"), 80) or (biz.state or "")
+        currency = clean_str(request.form.get("currency") or qt.currency or "INR", 10).upper()
+        if currency not in ("INR", "USD", "EUR", "GBP"):
+            currency = qt.currency or "INR"
+
+        calc = compute_invoice_totals(
+            raw_items=raw_items,
+            is_gst_enabled=is_gst,
+            seller_state=biz.state or "",
+            place_of_supply=pos,
+            seller_gstin=biz.gstin or "",
+            buyer_gstin=customer_gstin,
+        )
+
+        q_date = parse_date(request.form.get("quotation_date"), qt.quotation_date)
+        exp_date = parse_date(request.form.get("expiry_date"), qt.expiry_date)
+        save_action = clean_str(request.form.get("save_action"), 20)
+
+        qt.quotation_number = new_num
+        qt.customer_id = customer.id if customer else None
+        qt.quotation_date = q_date
+        qt.expiry_date = exp_date
+        qt.status = "draft" if save_action == "draft" else "sent"
+        qt.currency = currency
+        qt.accent_color = sanitize_hex_color(request.form.get("accent_color"), qt.accent_color or "#2563EB")
+        qt.customer_name = customer_name
+        qt.customer_business_name = clean_str(request.form.get("customer_business_name"), 160)
+        qt.customer_address = clean_str(request.form.get("customer_address"), 1000)
+        qt.customer_phone = clean_str(request.form.get("customer_phone"), 40)
+        qt.customer_email = clean_str(request.form.get("customer_email"), 180)
+        qt.customer_state = clean_str(request.form.get("customer_state"), 80)
+        qt.customer_gstin = customer_gstin
+        qt.is_gst_enabled = is_gst
+        qt.place_of_supply = pos
+        qt.gst_supply_type = calc["supply_type"]
+        qt.subtotal = calc["subtotal"]
+        qt.discount_total = calc["discount_total"]
+        qt.taxable_value = calc["taxable_value"]
+        qt.cgst_total = calc["cgst_total"]
+        qt.sgst_total = calc["sgst_total"]
+        qt.igst_total = calc["igst_total"]
+        qt.tax_total = calc["tax_total"]
+        qt.grand_total = calc["grand_total"]
+        qt.notes = clean_str(request.form.get("notes"), 2000)
+        qt.terms_conditions = clean_str(request.form.get("terms_conditions"), 2000)
+
+        QuotationItem.query.filter_by(quotation_id=qt.id).delete()
+        db.session.flush()
+        for row in calc["items"]:
+            valid_pid = None
+            if row["product_id"]:
+                prod = Product.query.filter_by(id=row["product_id"], business_id=biz.id).first()
+                if prod:
+                    valid_pid = prod.id
+            db.session.add(
+                QuotationItem(
+                    quotation_id=qt.id,
+                    product_id=valid_pid,
+                    sort_order=row["sort_order"],
+                    product_code=row["product_code"],
+                    hsn_sac=row["hsn_sac"],
+                    description=row["description"],
+                    quantity=row["quantity"],
+                    unit_price=row["unit_price"],
+                    discount_percent=row["discount_percent"],
+                    tax_rate=row["tax_rate"],
+                    cgst_rate=row["cgst_rate"],
+                    sgst_rate=row["sgst_rate"],
+                    igst_rate=row["igst_rate"],
+                    discount_amount=row["discount_amount"],
+                    taxable_amount=row["taxable_amount"],
+                    cgst_amount=row["cgst_amount"],
+                    sgst_amount=row["sgst_amount"],
+                    igst_amount=row["igst_amount"],
+                    tax_amount=row["tax_amount"],
+                    line_total=row["line_total"],
+                )
+            )
+        log_audit(
+            entity_type="quotation",
+            action="quotation_updated",
+            summary=f"Updated quotation {qt.quotation_number} for {qt.customer_name}",
+            business_id=biz.id,
+            user_id=current_user.id,
+            entity_id=qt.id,
+        )
+        db.session.commit()
+        flash(f"Quotation {qt.quotation_number} updated.", "success")
+        return redirect(url_for("quotations.detail_quotation", quotation_id=qt.id))
+
+    return render_template(
+        "app/quotations/form.html",
+        mode="edit",
+        quotation=qt,
+        biz=biz,
+        customers=customers,
+        products=products,
+        states=STATE_NAMES,
+        suggested_number=qt.quotation_number,
+        default_date=qt.quotation_date.isoformat(),
+        default_expiry=qt.expiry_date.isoformat(),
     )
 
 

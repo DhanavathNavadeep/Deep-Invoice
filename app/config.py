@@ -104,6 +104,10 @@ class Config:
     PRIMARY_DOMAIN = os.environ.get("PRIMARY_DOMAIN", "deepinvoice.in")
     SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "deepgroupshq@gmail.com")
 
+    # Official Google Identity Services (OAuth/OIDC) — configure via env vars only
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+
     # Firebase Web SDK (public client identifiers — overridable via env vars)
     FIREBASE_CONFIG = {
         "apiKey": os.environ.get("FIREBASE_API_KEY", "AIzaSyBr9xVmup0pYTe4w10EqbhWJBG9W04qflQ"),

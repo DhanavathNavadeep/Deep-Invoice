@@ -11,6 +11,7 @@ from app.utils.audit import log_audit
 from app.utils.formatting import ALLOWED_DATE_FORMATS
 from app.utils.gst import STATE_NAMES, is_valid_gstin
 from app.utils.pdf_generator import TEMPLATE_THEMES
+from app.utils.plans import check_resource_limit
 from app.utils.validators import clean_str, is_valid_email, parse_decimal, sanitize_hex_color, save_uploaded_logo
 
 
@@ -140,6 +141,10 @@ def business():
 @settings_bp.route("/settings/businesses/create", methods=["POST"])
 @login_required
 def create_business_profile():
+    limit_err = check_resource_limit(current_user, current_user.get_active_business(), "businesses")
+    if limit_err:
+        flash(limit_err, "warning")
+        return redirect(url_for("public.pricing"))
     name = clean_str(request.form.get("new_business_name"), 160)
     currency = clean_str(request.form.get("new_currency") or "INR", 10).upper()
     if currency not in ("INR", "USD", "EUR", "GBP"):

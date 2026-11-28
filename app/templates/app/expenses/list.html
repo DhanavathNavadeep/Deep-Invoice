@@ -52,6 +52,7 @@
         <div class="col-md-2 d-flex gap-1">
           <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
           <a href="{{ url_for('expenses.export_csv') }}" class="btn btn-outline-success btn-sm" title="Export CSV"><i class="bi bi-filetype-csv"></i></a>
+          <a href="{{ url_for('reports.export_pdf', tab='expenses', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-primary btn-sm" title="Download Expense Report PDF"><i class="bi bi-file-earmark-pdf"></i></a>
         </div>
       </form>
     </div>

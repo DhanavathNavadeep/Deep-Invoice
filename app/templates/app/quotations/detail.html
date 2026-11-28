@@ -9,6 +9,9 @@
   <div class="d-flex flex-wrap gap-2">
     <a href="{{ url_for('quotations.download_pdf', quotation_id=quotation.id) }}" class="btn btn-electric btn-sm px-3"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
     <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm"><i class="bi bi-whatsapp me-1"></i> WhatsApp</a>
+    {% if quotation.status not in ('converted', 'rejected') %}
+      <a href="{{ url_for('quotations.edit_quotation', quotation_id=quotation.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil me-1"></i> Edit</a>
+    {% endif %}
 
     {% if quotation.status not in ('converted', 'rejected') %}
       <form action="{{ url_for('quotations.update_status', quotation_id=quotation.id) }}" method="post" class="d-inline">

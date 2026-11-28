@@ -10,6 +10,7 @@ from app.extensions import db
 from app.models import Product, StockMovement
 from app.utils.audit import log_audit
 from app.utils.decorators import active_business_required
+from app.utils.plans import check_resource_limit
 from app.utils.scanner import (
     BARCODE_FORMATS,
     UNITS_OF_MEASUREMENT,
@@ -81,6 +82,10 @@ def list_products():
 @active_business_required
 def create_product():
     biz = current_user.get_active_business()
+    limit_err = check_resource_limit(current_user, biz, "products")
+    if limit_err:
+        flash(limit_err, "warning")
+        return redirect(url_for("public.pricing"))
     name = clean_str(request.form.get("name"), 160)
     if not name:
         flash("Product or service name is required.", "danger")

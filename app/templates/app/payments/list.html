@@ -60,8 +60,9 @@
               <td><span class="badge bg-light text-navy border">{{ pm.method }}</span></td>
               <td class="small text-muted">{{ pm.reference or '—' }}</td>
               <td class="text-end fw-bold text-success">{{ pm.amount|currency(pm.invoice.currency) }}</td>
-              <td class="text-end">
-                <form action="{{ url_for('payments.delete_payment', payment_id=pm.id) }}" method="post" data-confirm="Remove this payment entry?">
+              <td class="text-end text-nowrap">
+                <a href="{{ url_for('payments.download_receipt', payment_id=pm.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Download Payment Receipt PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+                <form action="{{ url_for('payments.delete_payment', payment_id=pm.id) }}" method="post" class="d-inline" data-confirm="Remove this payment entry?">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                 </form>

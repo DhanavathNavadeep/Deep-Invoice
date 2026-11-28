@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.extensions import db
@@ -11,6 +11,7 @@ from app.utils.decorators import active_business_required
 from app.utils.formatting import format_currency
 from app.utils.inventory import apply_invoice_stock_deduction
 from app.utils.notifications import create_notification
+from app.utils.pdf_generator import generate_payment_receipt_pdf_bytes
 from app.utils.validators import clean_str, parse_date, parse_decimal
 
 
@@ -190,3 +191,17 @@ def delete_payment(payment_id: int):
     db.session.commit()
     flash("Payment entry removed and invoice balance updated.", "info")
     return redirect(request.referrer or url_for("payments.list_payments"))
+
+
+@payments_bp.route("/<int:payment_id>/receipt")
+@login_required
+@active_business_required
+def download_receipt(payment_id: int):
+    biz = current_user.get_active_business()
+    payment = Payment.query.filter_by(id=payment_id, business_id=biz.id).first_or_404()
+    pdf_bytes = generate_payment_receipt_pdf_bytes(payment, upload_folder=current_app.config.get("UPLOAD_FOLDER"))
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="payment_receipt_REC-{payment.id:05d}.pdf"'},
+    )

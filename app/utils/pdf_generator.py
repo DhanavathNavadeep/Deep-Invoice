@@ -608,3 +608,79 @@ def generate_report_pdf_bytes(title: str, business, headers: list[str], rows: li
     pdf_bytes = buffer.getvalue()
     buffer.close()
     return pdf_bytes
+
+
+def generate_payment_receipt_pdf_bytes(payment, upload_folder: str | None = None) -> bytes:
+    """Generate a professional A4 PDF Payment Receipt for any recorded manual payment."""
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=f"Payment Receipt REC-{payment.id}",
+    )
+    usable_width = A4[0] - 32 * mm
+    styles = getSampleStyleSheet()
+    navy = colors.HexColor("#062B59")
+    accent = colors.HexColor("#087FE5")
+    s_title = ParagraphStyle("RecTitle", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=18, textColor=accent)
+    s_body = ParagraphStyle("RecBody", parent=styles["Normal"], fontName="Helvetica", fontSize=9.2, leading=13, textColor=colors.HexColor("#1E293B"))
+    s_bold = ParagraphStyle("RecBold", parent=s_body, fontName="Helvetica-Bold")
+    s_right = ParagraphStyle("RecRight", parent=s_body, alignment=TA_RIGHT)
+    s_muted = ParagraphStyle("RecMuted", parent=styles["Normal"], fontName="Helvetica", fontSize=8, leading=11, textColor=colors.HexColor("#64748B"))
+
+    inv = payment.invoice
+    biz = getattr(payment, "business", None) or getattr(inv, "business", None)
+    cur = inv.currency if inv else (biz.currency if biz else "INR")
+    logo = _resolve_logo(biz, upload_folder)
+
+    left_hdr = []
+    if logo:
+        left_hdr.append(logo)
+        left_hdr.append(Spacer(1, 2 * mm))
+    left_hdr.append(Paragraph(f"<b>{escape((inv.seller_name if inv else '') or (biz.name if biz else 'DEEP INVOICE'))}</b>", s_body))
+    if inv and inv.seller_address:
+        left_hdr.append(Paragraph(escape(inv.seller_address).replace("\n", "<br/>"), s_muted))
+
+    right_hdr = [
+        Paragraph("PAYMENT RECEIPT", s_title),
+        Spacer(1, 1.5 * mm),
+        Paragraph(f"<b>Receipt #:</b> REC-{payment.id:05d}", s_right),
+        Paragraph(f"<b>Date:</b> {escape(format_date(payment.payment_date))}", s_right),
+        Paragraph(f"<b>Invoice #:</b> {escape(inv.invoice_number if inv else '-')}", s_right),
+    ]
+    hdr = Table([[left_hdr, right_hdr]], colWidths=[usable_width * 0.56, usable_width * 0.44])
+    hdr.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 2, accent), ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
+
+    details_tbl = Table(
+        [
+            [_p("Received From", s_bold), _p(inv.customer_name if inv else "-", s_body)],
+            [_p("Payment Method", s_bold), _p(payment.method or "-", s_body)],
+            [_p("Reference #", s_bold), _p(payment.reference or "N/A", s_body)],
+            [_p("Amount Received", s_bold), _p(f"<b>{format_currency(payment.amount, cur, for_pdf=True)}</b>", s_body)],
+            [_p("Amount in Words", s_bold), _p(amount_in_words(payment.amount, cur), s_body)],
+            [_p("Remaining Invoice Balance", s_bold), _p(format_currency(inv.balance_due, cur, for_pdf=True) if inv else "0.00", s_body)],
+        ],
+        colWidths=[usable_width * 0.34, usable_width * 0.66],
+    )
+    details_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F8FAFC")),
+        ("BOX", (0, 0), (-1, -1), 0.7, navy),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+
+    story = [hdr, Spacer(1, 6 * mm), details_tbl]
+    if payment.notes:
+        story.append(Spacer(1, 4 * mm))
+        story.append(_p(f"<b>Notes:</b> {payment.notes}", s_muted))
+    story.append(Spacer(1, 8 * mm))
+    story.append(_platform_footer_block(usable_width, s_muted))
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+    return pdf_bytes

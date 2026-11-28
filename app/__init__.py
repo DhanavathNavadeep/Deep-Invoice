@@ -170,6 +170,7 @@ def create_app(config_class=Config):
             "unread_notif_count": unread_count,
             "platform_settings": platform,
             "firebase_config": app.config.get("FIREBASE_CONFIG"),
+            "google_client_id": app.config.get("GOOGLE_CLIENT_ID", ""),
             "current_year": datetime.now().year,
         }
 

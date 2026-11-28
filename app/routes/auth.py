@@ -3,11 +3,13 @@ import secrets
 from datetime import timedelta
 from urllib.parse import urlparse
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app.extensions import db, limiter
 from app.models import Business, PasswordResetToken, PlatformSetting, User, utcnow
+from app.utils.audit import log_audit
+from app.utils.google_oauth import verify_google_identity_token
 from app.utils.notifications import create_notification, send_optional_email
 from app.utils.validators import clean_str, is_valid_email
 
@@ -142,6 +144,100 @@ def login():
         return redirect(url_for("dashboard.index"))
 
     return render_template("auth/login.html")
+
+
+@auth_bp.route("/auth/google", methods=["POST"])
+@limiter.limit("20 per minute")
+def google_login():
+    """Verify Google Identity Services JWT credential cryptographically and log user in."""
+    if not (current_app.config.get("GOOGLE_CLIENT_ID") or "").strip():
+        return jsonify({"ok": False, "error": "Google Sign-In is not configured on the server."}), 503
+
+    data = request.get_json(silent=True) or {}
+    credential = data.get("credential") or ""
+    try:
+        claims = verify_google_identity_token(credential)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 401
+
+    sub = claims["sub"]
+    g_email = claims["email"]
+    g_name = clean_str(claims["name"], 120) or g_email.split("@")[0].title()
+
+    user = User.query.filter_by(google_sub=sub).first()
+    if not user:
+        user = User.query.filter_by(email=g_email).first()
+
+    if user:
+        if not user.is_active:
+            return jsonify({"ok": False, "error": "Your account has been deactivated. Contact DEEP GROUPS support."}), 403
+        if not user.google_sub:
+            user.google_sub = sub
+        user.last_login_at = utcnow()
+        user.get_active_business()
+        log_audit(
+            entity_type="auth",
+            action="google_login",
+            summary="Signed in via Google Identity Services",
+            business_id=user.active_business_id,
+            user_id=user.id,
+        )
+        db.session.commit()
+        login_user(user, remember=True)
+        return jsonify({"ok": True, "redirect": url_for("dashboard.index")})
+
+    platform = PlatformSetting.get_solo()
+    if not platform.allow_registration:
+        return jsonify({"ok": False, "error": "New user registration is currently paused by the platform administrator."}), 403
+
+    my_ref_code = "DEEP" + secrets.token_hex(3).upper()
+    while User.query.filter_by(referral_code=my_ref_code).first():
+        my_ref_code = "DEEP" + secrets.token_hex(3).upper()
+
+    user = User(
+        full_name=g_name,
+        email=g_email,
+        google_sub=sub,
+        auth_provider="google",
+        role="user",
+        plan="FREE",
+        is_active_account=True,
+        referral_code=my_ref_code,
+        last_login_at=utcnow(),
+    )
+    user.set_password(secrets.token_urlsafe(32))
+    db.session.add(user)
+    db.session.flush()
+
+    biz = Business(
+        owner_id=user.id,
+        name=f"{g_name}'s Business"[:160],
+        email=g_email,
+        currency="INR",
+        default_notes="Thank you for your business.",
+        default_terms="Payment is due within the specified payment terms.",
+    )
+    db.session.add(biz)
+    db.session.flush()
+    user.active_business_id = biz.id
+
+    create_notification(
+        user_id=user.id,
+        business_id=biz.id,
+        notif_type="system",
+        title="Welcome to DEEP INVOICE",
+        message=f"Your business workspace '{biz.name}' is ready via Google Sign-In.",
+    )
+    log_audit(
+        entity_type="auth",
+        action="google_register",
+        summary="Created workspace via Google Identity Services",
+        business_id=biz.id,
+        user_id=user.id,
+    )
+    db.session.commit()
+    login_user(user, remember=True)
+    return jsonify({"ok": True, "redirect": url_for("dashboard.index")})
 
 
 @auth_bp.route("/logout", methods=["POST"])

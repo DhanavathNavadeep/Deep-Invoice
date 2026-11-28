@@ -16,6 +16,8 @@ class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     full_name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(180), unique=True, nullable=False, index=True)
+    google_sub = db.Column(db.String(128), unique=True, nullable=True, index=True)
+    auth_provider = db.Column(db.String(32), nullable=False, default="password")
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="user")
     plan = db.Column(db.String(20), nullable=False, default="FREE")

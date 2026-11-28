@@ -9,6 +9,7 @@
         <h2 class="fw-bold text-navy mb-1">Welcome Back</h2>
         <p class="small text-muted mb-0">Sign in to your DEEP INVOICE workspace</p>
       </div>
+      {% include "partials/google_signin.html" %}
       <form method="post" data-loading="true" autocomplete="off" data-track-event="login_attempt">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-3">

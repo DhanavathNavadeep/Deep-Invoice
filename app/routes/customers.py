@@ -12,6 +12,7 @@ from app.models import Customer, CustomerPortalToken, Invoice, Quotation
 from app.utils.audit import log_audit
 from app.utils.decorators import active_business_required
 from app.utils.gst import STATE_NAMES, is_valid_gstin
+from app.utils.plans import check_resource_limit
 from app.utils.validators import clean_str, is_valid_email
 
 
@@ -102,6 +103,10 @@ def export_csv():
 @active_business_required
 def create_customer():
     biz = current_user.get_active_business()
+    limit_err = check_resource_limit(current_user, biz, "customers")
+    if limit_err:
+        flash(limit_err, "warning")
+        return redirect(url_for("public.pricing"))
     name = clean_str(request.form.get("name"), 140)
     business_name = clean_str(request.form.get("business_name"), 160)
     phone = clean_str(request.form.get("phone"), 40)
