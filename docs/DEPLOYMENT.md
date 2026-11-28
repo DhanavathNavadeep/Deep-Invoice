@@ -46,6 +46,11 @@ Configure these variables in your hosting dashboard before launching:
 2. Set `SECRET_KEY`, `SESSION_COOKIE_SECURE=true`, `FORCE_HTTPS=true`, and link `DATABASE_URL`.
 3. Railway uses `gunicorn -c gunicorn.conf.py app:app` and monitors `/health`.
 
+### Vercel (`vercel.json` + `api/index.py`)
+1. Import `https://github.com/DhanavathNavadeep/deep-invoice.git` at `https://vercel.com/new` (or run `npx vercel login && npx vercel --prod`).
+2. `vercel.json` routes all requests to `api/index.py`, and `app/config.py` automatically uses `/tmp/deep_invoice` for writable paths on serverless.
+3. Set `SECRET_KEY` and an external PostgreSQL `DATABASE_URL` in Vercel Environment Variables for persistent data across cold starts.
+
 ---
 
 ## 4. Custom Domain, DNS & SSL (`deepinvoice.in`)
