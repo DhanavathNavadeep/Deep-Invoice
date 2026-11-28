@@ -88,18 +88,20 @@ def ensure_phase2_schema(db) -> None:
 
         for idx_sql in INDEX_STATEMENTS:
             try:
-                conn.execute(text(idx_sql))
+                with conn.begin_nested():
+                    conn.execute(text(idx_sql))
             except Exception:
                 pass
 
         if "platform_settings" in existing_tables:
             try:
-                conn.execute(
-                    text(
-                        "UPDATE platform_settings SET support_email = 'deepgroupshq@gmail.com' "
-                        "WHERE support_email IN ('support@deepinvoice.in', 'support@deepgroups.local') "
-                        "OR support_email IS NULL OR TRIM(support_email) = ''"
+                with conn.begin_nested():
+                    conn.execute(
+                        text(
+                            "UPDATE platform_settings SET support_email = 'deepgroupshq@gmail.com' "
+                            "WHERE support_email IN ('support@deepinvoice.in', 'support@deepgroups.local') "
+                            "OR support_email IS NULL OR TRIM(support_email) = ''"
+                        )
                     )
-                )
             except Exception:
                 pass

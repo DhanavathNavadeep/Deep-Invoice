@@ -5,11 +5,11 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 
 from dotenv import load_dotenv
-from flask import Flask, redirect, render_template, request
+from flask import Flask, redirect, render_template, request, send_from_directory
 from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.config import Config
+from app.config import Config, IS_VERCEL
 from app.extensions import csrf, db, limiter, login_manager
 from app.migrations import ensure_phase2_schema
 from app.models import Business, Notification, PlatformSetting, SubscriptionPlan, User
@@ -19,15 +19,26 @@ from app.utils.formatting import amount_in_words, format_currency, format_date, 
 def _configure_logging(app: Flask) -> None:
     if app.testing:
         return
-    os.makedirs(app.config["LOG_FOLDER"], exist_ok=True)
-    log_path = os.path.join(app.config["LOG_FOLDER"], "deep_invoice.log")
-    if not any(isinstance(h, RotatingFileHandler) for h in app.logger.handlers):
-        handler = RotatingFileHandler(log_path, maxBytes=2 * 1024 * 1024, backupCount=5, encoding="utf-8")
-        handler.setLevel(logging.INFO)
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-        )
-        app.logger.addHandler(handler)
+    if IS_VERCEL:
+        if not any(isinstance(h, logging.StreamHandler) for h in app.logger.handlers):
+            stream_handler = logging.StreamHandler()
+            stream_handler.setLevel(logging.INFO)
+            stream_handler.setFormatter(logging.Formatter("[%(levelname)s] %(name)s: %(message)s"))
+            app.logger.addHandler(stream_handler)
+        app.logger.setLevel(logging.INFO)
+        return
+    try:
+        os.makedirs(app.config["LOG_FOLDER"], exist_ok=True)
+        log_path = os.path.join(app.config["LOG_FOLDER"], "deep_invoice.log")
+        if not any(isinstance(h, RotatingFileHandler) for h in app.logger.handlers):
+            handler = RotatingFileHandler(log_path, maxBytes=2 * 1024 * 1024, backupCount=5, encoding="utf-8")
+            handler.setLevel(logging.INFO)
+            handler.setFormatter(
+                logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+            )
+            app.logger.addHandler(handler)
+    except OSError:
+        pass
     app.logger.setLevel(logging.INFO)
 
 
@@ -40,9 +51,11 @@ def create_app(config_class=Config):
     # Support TLS-terminating reverse proxies (Render, Railway, Nginx)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
-    os.makedirs(app.config["RECEIPT_FOLDER"], exist_ok=True)
-    os.makedirs(app.config["BACKUP_FOLDER"], exist_ok=True)
+    for folder in (app.config["UPLOAD_FOLDER"], app.config["RECEIPT_FOLDER"], app.config["BACKUP_FOLDER"]):
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            pass
     _configure_logging(app)
 
     db.init_app(app)
@@ -96,6 +109,25 @@ def create_app(config_class=Config):
     app.register_blueprint(portal_bp)
     app.register_blueprint(monitoring_bp)
     app.register_blueprint(scanner_bp)
+
+    @app.route("/static/uploads/<path:filename>")
+    def serve_uploaded_asset(filename: str):
+        primary = app.config["UPLOAD_FOLDER"]
+        if os.path.isfile(os.path.join(primary, filename)):
+            return send_from_directory(primary, filename)
+        fallback = os.path.join(app.static_folder, "uploads")
+        return send_from_directory(fallback, filename)
+
+    @app.before_request
+    def ensure_runtime_db_ready():
+        if not app.extensions.get("deep_db_ready") and request.path != "/health" and not request.path.startswith("/static/"):
+            try:
+                ensure_phase2_schema(db)
+                PlatformSetting.get_solo()
+                SubscriptionPlan.ensure_defaults()
+                app.extensions["deep_db_ready"] = True
+            except Exception:
+                app.logger.exception("Deferred database initialization failed")
 
     @app.before_request
     def enforce_https_in_production():
@@ -192,9 +224,21 @@ def create_app(config_class=Config):
         db.session.commit()
         print("Database backed up to:", dest)
 
+    if IS_VERCEL and not os.environ.get("SECRET_KEY"):
+        app.logger.warning(
+            "SECRET_KEY is not set in Vercel Environment Variables; serverless cold starts will invalidate sessions/CSRF."
+        )
+
+    app.extensions["deep_db_ready"] = False
     with app.app_context():
-        ensure_phase2_schema(db)
-        PlatformSetting.get_solo()
-        SubscriptionPlan.ensure_defaults()
+        try:
+            ensure_phase2_schema(db)
+            PlatformSetting.get_solo()
+            SubscriptionPlan.ensure_defaults()
+            app.extensions["deep_db_ready"] = True
+        except Exception:
+            if not IS_VERCEL:
+                raise
+            app.logger.exception("Database schema setup deferred on Vercel cold start")
 
     return app

@@ -1,9 +1,35 @@
+"""Local development & Gunicorn launcher for DEEP INVOICE."""
+
+import importlib.util
 import os
 import socket
-from app import create_app
+import sys
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-app = create_app()
+def _load_create_app():
+    try:
+        from app import create_app
+        return create_app
+    except ImportError:
+        # Guard against circular import if a runner loads root app.py directly as module "app"
+        pkg_init = os.path.join(ROOT_DIR, "app", "__init__.py")
+        if ROOT_DIR not in sys.path:
+            sys.path.insert(0, ROOT_DIR)
+        spec = importlib.util.spec_from_file_location(
+            "app",
+            pkg_init,
+            submodule_search_locations=[os.path.join(ROOT_DIR, "app")],
+        )
+        pkg_mod = importlib.util.module_from_spec(spec)
+        sys.modules["app"] = pkg_mod
+        assert spec.loader is not None
+        spec.loader.exec_module(pkg_mod)
+        return pkg_mod.create_app
+
+
+app = _load_create_app()()
 
 
 def _detect_lan_ip() -> str:

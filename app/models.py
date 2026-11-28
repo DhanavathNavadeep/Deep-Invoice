@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from flask_login import UserMixin
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 from app.extensions import db
 
@@ -671,7 +672,10 @@ class SubscriptionPlan(db.Model):
             ),
         ]
         db.session.add_all(defaults)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
 
 
 class PlatformSubscription(db.Model):
@@ -707,5 +711,9 @@ class PlatformSetting(db.Model):
         if not setting:
             setting = cls(demo_mode=True, allow_registration=True)
             db.session.add(setting)
-            db.session.commit()
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                setting = cls.query.first() or setting
         return setting

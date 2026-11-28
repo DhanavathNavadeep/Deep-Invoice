@@ -1,5 +1,6 @@
 import os
 from datetime import timedelta
+from sqlalchemy.pool import NullPool
 
 
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
@@ -8,7 +9,12 @@ RUNTIME_BASE = "/tmp/deep_invoice" if IS_VERCEL else BASE_DIR
 
 
 def _resolve_database_uri() -> str:
-    url = os.environ.get("DATABASE_URL", "").strip()
+    url = (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("POSTGRES_URL")
+        or os.environ.get("POSTGRES_URL_NON_POOLING")
+        or ""
+    ).strip()
     if url:
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
@@ -19,13 +25,17 @@ def _resolve_database_uri() -> str:
 
 
 def _engine_options(uri: str) -> dict:
-    opts = {"pool_pre_ping": True}
+    opts: dict = {"pool_pre_ping": True}
     if uri.startswith("postgresql://"):
-        opts.update({
-            "pool_size": int(os.environ.get("DB_POOL_SIZE", "5")),
-            "max_overflow": int(os.environ.get("DB_MAX_OVERFLOW", "10")),
-            "pool_recycle": 1800,
-        })
+        if IS_VERCEL:
+            # Serverless functions must not hold persistent connection pools across lambdas
+            opts["poolclass"] = NullPool
+        else:
+            opts.update({
+                "pool_size": int(os.environ.get("DB_POOL_SIZE", "5")),
+                "max_overflow": int(os.environ.get("DB_MAX_OVERFLOW", "10")),
+                "pool_recycle": 1800,
+            })
     return opts
 
 
@@ -40,15 +50,18 @@ class Config:
     WTF_CSRF_TIME_LIMIT = 3600 * 4
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    SESSION_COOKIE_SECURE = (
+        os.environ.get("SESSION_COOKIE_SECURE", "true" if IS_VERCEL else "false").lower() == "true"
+    )
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     REMEMBER_COOKIE_DURATION = timedelta(days=14)
     PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
 
-    # Production HTTPS enforcement (enable behind TLS reverse proxy)
+    # Production HTTPS enforcement (enable behind TLS reverse proxy; Vercel Edge handles HTTPS redirect)
     FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "false").lower() == "true"
-    PREFERRED_URL_SCHEME = "https" if FORCE_HTTPS else "http"
+    PREFERRED_URL_SCHEME = "https" if (FORCE_HTTPS or IS_VERCEL) else "http"
 
     # Uploads, Receipts, Backups, Logs (uses /tmp when deployed on Vercel serverless)
     UPLOAD_FOLDER = (
