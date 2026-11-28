@@ -1,0 +1,130 @@
+{% extends "base_app.html" %}
+{% block title %}{{ customer.name }} | Customers | DEEP INVOICE{% endblock %}
+{% block page_title %}{{ customer.name }}{% endblock %}
+{% block page_subtitle %}{{ customer.business_name or 'Customer Profile, Portal Links &amp; Invoice History' }}{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="stat-card"><div class="small text-muted">Total Billed</div><div class="h4 fw-bold text-navy mb-0">{{ total_billed|currency(biz.currency) }}</div></div></div>
+  <div class="col-md-4"><div class="stat-card"><div class="small text-muted">Total Paid</div><div class="h4 fw-bold text-success mb-0">{{ total_paid|currency(biz.currency) }}</div></div></div>
+  <div class="col-md-4"><div class="stat-card"><div class="small text-muted">Outstanding Balance</div><div class="h4 fw-bold text-danger mb-0">{{ outstanding|currency(biz.currency) }}</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="saas-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-navy mb-0">Edit Customer</h5>
+        <form action="{{ url_for('customers.delete_customer', customer_id=customer.id) }}" method="post" data-confirm="Delete customer {{ customer.name }}?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+        </form>
+      </div>
+      <form action="{{ url_for('customers.edit_customer', customer_id=customer.id) }}" method="post" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label small fw-semibold">Customer Name <span class="text-danger">*</span></label><input name="name" type="text" class="form-control form-control-sm" required value="{{ customer.name }}"></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Business Name</label><input name="business_name" type="text" class="form-control form-control-sm" value="{{ customer.business_name or '' }}"></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label small fw-semibold">Phone</label><input name="phone" type="text" class="form-control form-control-sm" value="{{ customer.phone or '' }}"></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Email</label><input name="email" type="email" class="form-control form-control-sm" value="{{ customer.email or '' }}"></div>
+        </div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Billing Address</label><textarea name="billing_address" rows="2" class="form-control form-control-sm">{{ customer.billing_address or '' }}</textarea></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">State</label>
+            <select name="state" class="form-select form-select-sm"><option value="">-- Select --</option>{% for st in states %}<option value="{{ st }}" {% if customer.state == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-6"><label class="form-label small fw-semibold">GSTIN</label><input name="gstin" type="text" class="form-control form-control-sm text-uppercase" maxlength="15" value="{{ customer.gstin or '' }}"></div>
+        </div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Notes</label><textarea name="notes" rows="2" class="form-control form-control-sm">{{ customer.notes or '' }}</textarea></div>
+        <button type="submit" class="btn btn-electric w-100">Save Customer</button>
+      </form>
+    </div>
+
+    <!-- Secure Customer Portal Link Management -->
+    <div class="saas-card p-4">
+      <h6 class="fw-bold text-navy mb-2"><i class="bi bi-shield-lock text-primary me-1"></i> Customer Portal Access</h6>
+      <p class="small text-muted mb-3">Generate an expiring secure link so {{ customer.name }} can view their invoices, quotations, and payment instructions.</p>
+      <form action="{{ url_for('portal.create_portal_link', customer_id=customer.id) }}" method="post" class="d-flex gap-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="days" class="form-select form-select-sm" style="max-width: 140px;">
+          <option value="7">7 Days</option>
+          <option value="14" selected>14 Days</option>
+          <option value="30">30 Days</option>
+        </select>
+        <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Generate Portal Link</button>
+      </form>
+      {% if portal_tokens %}
+        <div class="d-grid gap-2 small">
+          {% for tk in portal_tokens %}
+          <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+            <div>
+              <div><strong>Link #{{ tk.id }}</strong> &bull; {% if tk.is_valid() %}<span class="text-success">Active</span>{% else %}<span class="text-muted">Inactive</span>{% endif %}</div>
+              <div class="text-muted">Expires: {{ tk.expires_at|date_fmt }}</div>
+            </div>
+            {% if tk.is_valid() %}
+            <form action="{{ url_for('portal.revoke_portal_link', token_id=tk.id) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="saas-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-navy mb-0">Invoice History</h5>
+        <a href="{{ url_for('invoices.create_invoice', customer_id=customer.id) }}" class="btn btn-electric btn-sm">New Invoice</a>
+      </div>
+      {% if invoices %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead><tr><th>Number #</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Balance</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td><a href="{{ url_for('invoices.detail_invoice', invoice_id=inv.id) }}" class="fw-semibold text-decoration-none">{{ inv.invoice_number }}</a></td>
+              <td class="small">{{ inv.invoice_date|date_fmt }}</td>
+              <td class="text-end">{{ inv.grand_total|currency(inv.currency) }}</td>
+              <td class="text-end">{{ inv.balance_due|currency(inv.currency) }}</td>
+              <td><span class="badge-status status-{{ inv.effective_status }}">{{ inv.effective_status|replace('_', ' ')|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No invoices created for this customer yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Quotation History</h6></div>
+      {% if quotations %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>Quote #</th><th>Date</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for qt in quotations %}
+            <tr>
+              <td><a href="{{ url_for('quotations.detail_quotation', quotation_id=qt.id) }}" class="fw-semibold text-decoration-none">{{ qt.quotation_number }}</a></td>
+              <td>{{ qt.quotation_date|date_fmt }}</td>
+              <td class="text-end">{{ qt.grand_total|currency(qt.currency) }}</td>
+              <td><span class="badge-status status-{{ qt.effective_status }}">{{ qt.effective_status|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No quotations for this customer yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

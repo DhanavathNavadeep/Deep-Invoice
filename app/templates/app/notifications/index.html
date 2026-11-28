@@ -1,0 +1,52 @@
+{% extends "base_app.html" %}
+{% block title %}Notifications | DEEP INVOICE{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}In-app alerts for new invoices, recorded payments, upcoming due dates, and overdue accounts{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    {% for key, lbl in [('all','All'), ('unread','Unread'), ('invoice_created','Invoices'), ('payment_recorded','Payments'), ('upcoming_due','Due Soon'), ('overdue','Overdue')] %}
+      <a href="{{ url_for('dashboard.notifications', type=key) }}"
+         class="btn btn-sm {% if filter_type == key %}btn-navy{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">{{ lbl }}</a>
+    {% endfor %}
+  </div>
+  <form action="{{ url_for('dashboard.mark_all_notifications_read') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-outline-primary btn-sm rounded-3">Mark All Read</button>
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden">
+  {% if notifications %}
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+    <div class="list-group-item px-4 py-3 d-flex justify-content-between align-items-start gap-3 {% if not n.is_read %}bg-primary bg-opacity-10{% endif %}">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-navy">{{ n.notif_type|replace('_', ' ')|title }}</span>
+          <strong class="text-navy">{{ n.title }}</strong>
+          {% if not n.is_read %}<span class="badge bg-primary">New</span>{% endif %}
+        </div>
+        <div class="small text-muted">{{ n.message }}</div>
+        <div class="small text-secondary mt-1">{{ n.created_at|date_fmt }}</div>
+      </div>
+      <div class="d-flex gap-2">
+        {% if n.invoice_id %}
+          <a href="{{ url_for('invoices.detail_invoice', invoice_id=n.invoice_id) }}" class="btn btn-sm btn-outline-primary">View Invoice</a>
+        {% endif %}
+        {% if not n.is_read %}
+          <form action="{{ url_for('dashboard.mark_notification_read', notif_id=n.id) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Mark Read</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted small">You are all caught up! No notifications to display.</div>
+  {% endif %}
+</div>
+{% endblock %}

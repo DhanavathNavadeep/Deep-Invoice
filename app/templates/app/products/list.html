@@ -1,0 +1,207 @@
+{% extends "base_app.html" %}
+{% block title %}Products &amp; Services | DEEP INVOICE{% endblock %}
+{% block page_title %}Products &amp; Services{% endblock %}
+{% block page_subtitle %}Manage products, services, retail barcodes, QR codes, CSV bulk import &amp; stock tracking{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-3 mb-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search name, code, barcode, QR ID..."></div>
+        <div class="col-md-3">
+          <select name="category" class="form-select form-select-sm">
+            <option value="">All Categories</option>
+            {% for cat in categories %}<option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select name="item_type" class="form-select form-select-sm">
+            <option value="">All Types</option>
+            <option value="product" {% if selected_type == 'product' %}selected{% endif %}>Products</option>
+            <option value="service" {% if selected_type == 'service' %}selected{% endif %}>Services</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-1">
+          <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+          <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#csvImportModal" title="Bulk CSV Import"><i class="bi bi-file-earmark-arrow-up"></i> CSV</button>
+          <a href="{{ url_for('scanner.hub') }}" class="btn btn-electric btn-sm" title="Scan to Add"><i class="bi bi-qr-code-scan"></i></a>
+        </div>
+      </form>
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      {% if products %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr><th>Item</th><th>Codes / Barcode</th><th>Stock</th><th class="text-end">Price</th><th class="text-end">Tax %</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for p in products %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  {% if p.image_filename %}
+                    <img src="{{ url_for('static', filename='uploads/' ~ p.image_filename) }}" alt="{{ p.name }}" width="36" height="36" class="rounded border" style="object-fit: cover;">
+                  {% endif %}
+                  <div>
+                    <div class="fw-bold text-navy">{{ p.name }} <span class="badge bg-light text-dark border ms-1">{{ (p.item_type or 'product')|title }}</span></div>
+                    {% if p.description %}<div class="small text-muted">{{ p.description|truncate(45) }}</div>{% endif %}
+                  </div>
+                </div>
+              </td>
+              <td class="small">
+                {% if p.product_code %}<div>SKU: {{ p.product_code }}</div>{% endif %}
+                {% if p.barcode_number %}<div>Bar: {{ p.barcode_number }}</div>{% endif %}
+                {% if p.qr_identifier %}<div class="text-muted">QR: <code>{{ p.qr_identifier }}</code></div>{% endif %}
+              </td>
+              <td class="small">
+                {% if p.track_inventory and p.item_type != 'service' %}
+                  <span class="badge {% if p.is_low_stock %}bg-danger{% else %}bg-success{% endif %} bg-opacity-10 {% if p.is_low_stock %}text-danger{% else %}text-success{% endif %}">
+                    {{ p.stock_quantity|float|round(2) }} {{ p.unit_of_measurement or 'pcs' }}
+                  </span>
+                {% else %}
+                  <span class="text-muted">{{ (p.item_type or 'service')|title }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold">{{ p.unit_price|currency(biz.currency) }}<div class="small text-muted">/ {{ p.unit_of_measurement or 'pcs' }}</div></td>
+              <td class="text-end small">{{ p.tax_rate }}%</td>
+              <td class="text-end">
+                <div class="btn-group btn-group-sm">
+                  <a href="{{ url_for('invoices.create_invoice', product_id=p.id) }}" class="btn btn-outline-primary" title="Add to Invoice"><i class="bi bi-plus-circle"></i></a>
+                  <a href="{{ url_for('scanner.item_qr_image', product_id=p.id, ext='png') }}" target="_blank" class="btn btn-outline-dark" title="View QR"><i class="bi bi-qr-code"></i></a>
+                  <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editProd{{ p.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+                  <form action="{{ url_for('products.delete_product', product_id=p.id) }}" method="post" class="d-inline" data-confirm="Delete '{{ p.name }}'?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-box-seam fs-1 d-block mb-2 opacity-50"></i>
+        <h6 class="fw-bold text-navy">No Products or Services Yet</h6>
+        <p class="small mb-3">Add items manually, import via CSV, or use the Smart Scanner.</p>
+        <a href="{{ url_for('scanner.hub') }}" class="btn btn-electric btn-sm">Scan to Add Item</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4" id="addProduct">
+    <div class="saas-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-navy mb-0">Add Product / Service</h5>
+        <a href="{{ url_for('scanner.hub') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-qr-code-scan"></i> Scan</a>
+      </div>
+      <form action="{{ url_for('products.create_product') }}" method="post" enctype="multipart/form-data" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Item Type</label>
+            <select name="item_type" class="form-select form-select-sm"><option value="product">Product</option><option value="service">Service</option></select>
+          </div>
+          <div class="col-7">
+            <label for="prodName" class="form-label small fw-semibold">Name <span class="text-danger">*</span></label>
+            <input id="prodName" name="name" type="text" class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="mb-2"><label for="prodDesc" class="form-label small fw-semibold">Description</label><textarea id="prodDesc" name="description" rows="2" class="form-control form-control-sm"></textarea></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label for="prodCode" class="form-label small fw-semibold">SKU / Service Code</label><input id="prodCode" name="product_code" type="text" class="form-control form-control-sm" placeholder="SKU-001"></div>
+          <div class="col-6"><label for="prodHsn" class="form-label small fw-semibold">HSN / SAC</label><input id="prodHsn" name="hsn_sac" type="text" class="form-control form-control-sm" placeholder="998314"></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-7"><label class="form-label small fw-semibold">Barcode Number (Existing)</label><input name="barcode_number" type="text" class="form-control form-control-sm" placeholder="EAN/UPC/Code128"></div>
+          <div class="col-5"><label class="form-label small fw-semibold">Format</label><select name="barcode_format" class="form-select form-select-sm"><option value="">Auto</option>{% for bf in barcode_formats %}<option value="{{ bf }}">{{ bf }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label for="prodPrice" class="form-label small fw-semibold">Selling Price</label><input id="prodPrice" name="unit_price" type="number" step="0.01" min="0" class="form-control form-control-sm" required value="0.00"></div>
+          <div class="col-6"><label for="prodBuyPrice" class="form-label small fw-semibold">Purchase Price</label><input id="prodBuyPrice" name="purchase_price" type="number" step="0.01" min="0" class="form-control form-control-sm" value="0.00"></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label for="prodTax" class="form-label small fw-semibold">Tax %</label><input id="prodTax" name="tax_rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" value="{{ biz.default_tax_rate or '18.00' }}"></div>
+          <div class="col-4"><label for="prodUnit" class="form-label small fw-semibold">Unit</label><select id="prodUnit" name="unit_of_measurement" class="form-select form-select-sm">{% for u in units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></div>
+          <div class="col-4"><label for="prodCat" class="form-label small fw-semibold">Category</label><input id="prodCat" name="category" type="text" class="form-control form-control-sm"></div>
+        </div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Image Preview (Optional)</label><input name="image" type="file" accept=".png,.jpg,.jpeg,.webp" class="form-control form-control-sm"></div>
+        <div class="form-check form-switch mb-2 mt-2">
+          <input class="form-check-input" type="checkbox" id="trackInvCheck" name="track_inventory">
+          <label class="form-check-label small fw-semibold" for="trackInvCheck">Track Inventory Stock</label>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label class="form-label small fw-semibold">Opening Qty</label><input name="stock_quantity" type="number" step="0.001" min="0" class="form-control form-control-sm" value="0"></div>
+          <div class="col-6"><label class="form-label small fw-semibold">Low-Stock Alert</label><input name="low_stock_threshold" type="number" step="0.001" min="0" class="form-control form-control-sm" value="5"></div>
+        </div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Save to Catalogue</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk CSV Import Modal -->
+<div class="modal fade" id="csvImportModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content rounded-4">
+      <form action="{{ url_for('products.import_csv') }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold text-navy">Bulk Import Products &amp; Services (CSV)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body small">
+          <p class="text-muted">Upload a UTF-8 CSV file. Duplicate SKUs/barcodes and invalid barcodes are automatically skipped.</p>
+          <p><a href="{{ url_for('products.import_template') }}" class="fw-semibold text-decoration-none"><i class="bi bi-download me-1"></i> Download Sample CSV Template</a></p>
+          <input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm" required>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-electric btn-sm">Import CSV</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% for p in products %}
+<div class="modal fade" id="editProd{{ p.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content rounded-4">
+      <form action="{{ url_for('products.edit_product', product_id=p.id) }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="track_inventory_present" value="1">
+        <div class="modal-header"><h5 class="modal-title fw-bold text-navy">Edit {{ p.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="row g-2 mb-2">
+            <div class="col-4"><label class="form-label small fw-semibold">Type</label><select name="item_type" class="form-select form-select-sm"><option value="product" {% if p.item_type != 'service' %}selected{% endif %}>Product</option><option value="service" {% if p.item_type == 'service' %}selected{% endif %}>Service</option></select></div>
+            <div class="col-8"><label class="form-label small fw-semibold">Name</label><input name="name" class="form-control form-control-sm" required value="{{ p.name }}"></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Description</label><textarea name="description" rows="2" class="form-control form-control-sm">{{ p.description or '' }}</textarea></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small fw-semibold">SKU / Code</label><input name="product_code" class="form-control form-control-sm" value="{{ p.product_code or '' }}"></div>
+            <div class="col-6"><label class="form-label small fw-semibold">HSN / SAC</label><input name="hsn_sac" class="form-control form-control-sm" value="{{ p.hsn_sac or '' }}"></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-7"><label class="form-label small fw-semibold">Barcode Number</label><input name="barcode_number" class="form-control form-control-sm" value="{{ p.barcode_number or '' }}"></div>
+            <div class="col-5"><label class="form-label small fw-semibold">Format</label><select name="barcode_format" class="form-select form-select-sm"><option value="">Auto</option>{% for bf in barcode_formats %}<option value="{{ bf }}" {% if p.barcode_format == bf %}selected{% endif %}>{{ bf }}</option>{% endfor %}</select></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small fw-semibold">Selling Price</label><input name="unit_price" type="number" step="0.01" min="0" class="form-control form-control-sm" required value="{{ p.unit_price }}"></div>
+            <div class="col-6"><label class="form-label small fw-semibold">Purchase Price</label><input name="purchase_price" type="number" step="0.01" min="0" class="form-control form-control-sm" value="{{ p.purchase_price }}"></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-4"><label class="form-label small fw-semibold">Tax %</label><input name="tax_rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" value="{{ p.tax_rate }}"></div>
+            <div class="col-4"><label class="form-label small fw-semibold">Unit</label><select name="unit_of_measurement" class="form-select form-select-sm">{% for u in units %}<option value="{{ u }}" {% if p.unit_of_measurement == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+            <div class="col-4"><label class="form-label small fw-semibold">Category</label><input name="category" class="form-control form-control-sm" value="{{ p.category or '' }}"></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Replace Image</label><input name="image" type="file" accept=".png,.jpg,.jpeg,.webp" class="form-control form-control-sm"></div>
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="track_inventory" {% if p.track_inventory %}checked{% endif %}><label class="form-check-label small fw-semibold">Track Inventory Stock</label></div>
+          <div><label class="form-label small fw-semibold">Low-Stock Alert Threshold</label><input name="low_stock_threshold" type="number" step="0.001" min="0" class="form-control form-control-sm" value="{{ p.low_stock_threshold }}"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-electric btn-sm px-3">Update</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

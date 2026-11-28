@@ -1,0 +1,18 @@
+{% extends "base_public.html" %}
+{% block title %}Data Protection Information | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 860px;">
+    <div class="saas-card p-4 p-lg-5">
+      <h1 class="fw-bold text-navy mb-2">Data Protection Information</h1>
+      <p class="text-muted small mb-4">DEEP INVOICE &bull; Powered by {{ tech_company }} | {{ parent_company }}</p>
+      <h5 class="fw-bold text-navy">1. Principle of Purpose &amp; Data Minimization</h5>
+      <p class="text-muted small">DEEP INVOICE processes only the business, customer, product, invoice, expense, and payment ledger details you enter to operate your invoicing workspace. Sensitive card CVVs and UPI PINs are never collected or stored.</p>
+      <h5 class="fw-bold text-navy">2. Tenant Isolation &amp; Access Control</h5>
+      <p class="text-muted small">Every business record is isolated by owner and `business_id`. Customer portal links use SHA-256-hashed expiring tokens rather than sequential IDs and can be revoked immediately by the business owner.</p>
+      <h5 class="fw-bold text-navy">3. Export, Backup &amp; Correction Rights</h5>
+      <p class="text-muted small mb-0">Business owners can export reports (CSV/PDF) and download full JSON workspace backups at any time from Business Settings, and update or correct profile records directly in the application.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

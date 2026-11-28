@@ -1,0 +1,452 @@
+{% extends "base_app.html" %}
+{% block title %}Smart QR &amp; Barcode Scanner | DEEP INVOICE{% endblock %}
+{% block page_title %}Smart QR &amp; Barcode Scanner{% endblock %}
+{% block page_subtitle %}Scan. Add. Invoice. &mdash; Camera, webcam, manual code entry &amp; scan-to-cart{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="d-flex flex-wrap gap-2" id="scanModeTabs">
+    <button type="button" class="btn btn-sm scan-mode-btn {% if mode == 'product_qr' %}btn-electric{% else %}btn-outline-secondary{% endif %}" data-mode="product_qr" data-type="product">Scan QR Code</button>
+    <button type="button" class="btn btn-sm scan-mode-btn {% if mode == 'product_barcode' %}btn-electric{% else %}btn-outline-secondary{% endif %}" data-mode="product_barcode" data-type="product">Scan Product Barcode</button>
+    <button type="button" class="btn btn-sm scan-mode-btn {% if mode == 'existing_code' %}btn-electric{% else %}btn-outline-secondary{% endif %}" data-mode="existing_code" data-type="">Scan Existing Product Code</button>
+    <button type="button" class="btn btn-sm scan-mode-btn {% if mode == 'service_qr' %}btn-electric{% else %}btn-outline-secondary{% endif %}" data-mode="service_qr" data-type="service">Scan Service QR Code</button>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" id="scanToAddProductBtn" class="btn btn-navy btn-sm px-3"><i class="bi bi-box-seam me-1"></i> SCAN TO ADD PRODUCT</button>
+    <button type="button" id="scanToAddServiceBtn" class="btn btn-outline-primary btn-sm px-3"><i class="bi bi-wrench-adjustable me-1"></i> SCAN TO ADD SERVICE</button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Left: Camera Preview & Manual Entry -->
+  <div class="col-lg-6">
+    <div class="saas-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-navy mb-0"><i class="bi bi-camera-video text-primary me-1"></i> Camera Scanner</h5>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="scanSoundToggle" checked>
+          <label class="form-check-label small" for="scanSoundToggle">Beep</label>
+        </div>
+      </div>
+
+      <div id="scannerStatus" class="alert alert-info small py-2 mb-3">
+        Camera permission is requested only when you click <strong>Start Camera</strong>.
+      </div>
+
+      <div class="position-relative rounded-3 overflow-hidden border bg-dark mb-3" style="min-height: 240px;">
+        <div id="hubQrReader" style="width: 100%;"></div>
+        <div class="position-absolute top-0 start-0 w-100 h-100 pe-none d-flex align-items-center justify-content-center">
+          <div style="width: 240px; height: 150px; border: 2px dashed rgba(0, 168, 255, 0.7); border-radius: 12px;"></div>
+        </div>
+      </div>
+
+      <div class="row g-2 align-items-center mb-3">
+        <div class="col-sm-6">
+          <select id="hubCameraSelect" class="form-select form-select-sm" aria-label="Select camera">
+            <option value="">Auto (Prefer Rear Camera)</option>
+          </select>
+        </div>
+        <div class="col-sm-6 d-flex gap-2">
+          <button type="button" id="hubStartBtn" class="btn btn-electric btn-sm flex-grow-1"><i class="bi bi-play-fill me-1"></i> Start Camera</button>
+          <button type="button" id="hubStopBtn" class="btn btn-outline-danger btn-sm flex-grow-1 d-none"><i class="bi bi-stop-fill me-1"></i> Stop</button>
+          <button type="button" id="hubTorchBtn" class="btn btn-outline-secondary btn-sm d-none" title="Toggle Flashlight"><i class="bi bi-lightning-charge"></i></button>
+        </div>
+      </div>
+
+      <hr>
+
+      <h6 class="fw-bold text-navy mb-2">Manual Code Entry / Search Fallback</h6>
+      <form id="manualLookupForm" class="input-group input-group-sm mb-2">
+        <input id="manualCodeInput" type="text" class="form-control" placeholder="Enter barcode, QR ID (DI-PRD-...), or product code..." required>
+        <button type="submit" class="btn btn-navy">Lookup Code</button>
+      </form>
+      <div class="small text-muted">Supports EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, and DEEP INVOICE QR IDs.</div>
+    </div>
+
+    <!-- Scan Result Preview OR Quick Create Form -->
+    <div id="scanResultCard" class="saas-card p-4 d-none">
+      <div id="foundItemPanel" class="d-none">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+          <div class="d-flex align-items-center gap-3">
+            <img id="foundImg" src="" alt="" class="rounded border d-none" style="width: 64px; height: 64px; object-fit: cover;">
+            <div>
+              <span id="foundTypeBadge" class="badge bg-primary mb-1">PRODUCT</span>
+              <h5 id="foundName" class="fw-bold text-navy mb-0"></h5>
+              <div id="foundCodes" class="small text-muted"></div>
+            </div>
+          </div>
+          <div class="text-end">
+            <div id="foundPrice" class="h5 fw-bold text-primary mb-0"></div>
+            <div id="foundTax" class="small text-muted"></div>
+          </div>
+        </div>
+        <div id="foundStockRow" class="small mb-3"></div>
+        <div class="d-flex gap-2 align-items-center">
+          <input id="foundQtyInput" type="number" step="0.001" min="0.001" value="1" class="form-control form-control-sm" style="max-width: 100px;">
+          <button type="button" id="addToCartBtn" class="btn btn-electric btn-sm flex-grow-1"><i class="bi bi-cart-plus me-1"></i> Add to Scan Cart</button>
+        </div>
+      </div>
+
+      <div id="notFoundPanel" class="d-none">
+        <div class="alert alert-warning small py-2 mb-3">
+          Code <strong id="missingCodeLabel"></strong> was not found. Save it as a new Product or Service below:
+        </div>
+        <form id="quickCreateForm" class="row g-2 small">
+          <input type="hidden" id="qcItemType" name="item_type" value="product">
+          <div class="col-6">
+            <label class="form-label fw-semibold mb-0">Type</label>
+            <select id="qcTypeSelect" class="form-select form-select-sm">
+              <option value="product">Product</option>
+              <option value="service">Service</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold mb-0">Name <span class="text-danger">*</span></label>
+            <input id="qcName" name="name" type="text" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold mb-0">SKU / Service Code</label>
+            <input id="qcCode" name="product_code" type="text" class="form-control form-control-sm">
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold mb-0">QR Identifier</label>
+            <input id="qcQrId" name="qr_identifier" type="text" class="form-control form-control-sm" placeholder="Auto-generated if blank">
+          </div>
+          <div class="col-6 product-only-field">
+            <label class="form-label fw-semibold mb-0">Barcode Number</label>
+            <input id="qcBarcode" name="barcode_number" type="text" class="form-control form-control-sm">
+          </div>
+          <div class="col-6 product-only-field">
+            <label class="form-label fw-semibold mb-0">Barcode Format</label>
+            <select id="qcBarcodeFmt" name="barcode_format" class="form-select form-select-sm">
+              <option value="">Auto-detect</option>
+              {% for bf in barcode_formats %}<option value="{{ bf }}">{{ bf }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold mb-0">Selling Price</label>
+            <input id="qcPrice" name="unit_price" type="number" step="0.01" min="0" class="form-control form-control-sm" required value="0.00">
+          </div>
+          <div class="col-4 product-only-field">
+            <label class="form-label fw-semibold mb-0">Purchase Price</label>
+            <input id="qcBuyPrice" name="purchase_price" type="number" step="0.01" min="0" class="form-control form-control-sm" value="0.00">
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold mb-0">GST / Tax %</label>
+            <input id="qcTax" name="tax_rate" type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" value="{{ biz.default_tax_rate or '18.00' }}">
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold mb-0">HSN / SAC</label>
+            <input id="qcHsn" name="hsn_sac" type="text" class="form-control form-control-sm">
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold mb-0">Category</label>
+            <input id="qcCat" name="category" type="text" class="form-control form-control-sm">
+          </div>
+          <div class="col-4">
+            <label class="form-label fw-semibold mb-0">Unit</label>
+            <select id="qcUnit" name="unit_of_measurement" class="form-select form-select-sm">
+              {% for u in units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6 product-only-field">
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="qcTrackInv" name="track_inventory" checked>
+              <label class="form-check-label" for="qcTrackInv">Track Stock</label>
+            </div>
+          </div>
+          <div class="col-6 product-only-field">
+            <label class="form-label fw-semibold mb-0">Opening Stock</label>
+            <input id="qcStock" name="stock_quantity" type="number" step="0.001" min="0" class="form-control form-control-sm" value="1">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold mb-0">Description</label>
+            <textarea id="qcDesc" name="description" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-12 mt-2">
+            <button type="submit" class="btn btn-electric btn-sm w-100 py-2">Save to Catalogue &amp; Add to Cart</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Scan-to-Cart & Recent Scan History -->
+  <div class="col-lg-6">
+    <div class="saas-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-navy mb-0"><i class="bi bi-cart-check text-primary me-1"></i> Scan-to-Cart</h5>
+        <button type="button" id="clearCartBtn" class="btn btn-outline-secondary btn-sm">Clear Cart</button>
+      </div>
+      <div id="scanCartList" class="small text-muted mb-3">Scan products or services continuously to build an invoice cart.</div>
+      <div class="d-grid gap-2">
+        <button type="button" id="checkoutCartBtn" class="btn btn-electric py-2 disabled">
+          <i class="bi bi-receipt me-1"></i> Create Invoice with Scanned Items
+        </button>
+      </div>
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold text-navy mb-0">Recent Scan History</h6>
+        <a href="{{ url_for('scanner.history') }}" class="small text-decoration-none">View Full History</a>
+      </div>
+      {% if recent_scans %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>Code</th><th>Item</th><th>Result</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for sc in recent_scans %}
+            <tr>
+              <td><code>{{ sc.scanned_code }}</code></td>
+              <td>{{ sc.item_name or '—' }}</td>
+              <td><span class="badge bg-light text-navy border">{{ sc.scan_result|replace('_', ' ')|title }}</span></td>
+              <td class="text-muted">{{ sc.created_at.strftime('%d %b %H:%M') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No scans recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const csrf = '{{ csrf_token() }}';
+  let activeMode = '{{ mode }}';
+  let activeTypeHint = activeMode === 'service_qr' ? 'service' : (activeMode === 'existing_code' ? '' : 'product');
+  let currentFoundItem = null;
+
+  const statusEl = document.getElementById('scannerStatus');
+  const resultCard = document.getElementById('scanResultCard');
+  const foundPanel = document.getElementById('foundItemPanel');
+  const notFoundPanel = document.getElementById('notFoundPanel');
+  const qcTypeSelect = document.getElementById('qcTypeSelect');
+
+  function syncQcTypeFields() {
+    const isService = qcTypeSelect.value === 'service';
+    document.getElementById('qcItemType').value = qcTypeSelect.value;
+    document.querySelectorAll('.product-only-field').forEach((el) => el.classList.toggle('d-none', isService));
+  }
+  qcTypeSelect.addEventListener('change', syncQcTypeFields);
+
+  document.querySelectorAll('.scan-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.scan-mode-btn').forEach((b) => {
+        b.classList.remove('btn-electric');
+        b.classList.add('btn-outline-secondary');
+      });
+      btn.classList.add('btn-electric');
+      btn.classList.remove('btn-outline-secondary');
+      activeMode = btn.dataset.mode;
+      activeTypeHint = btn.dataset.type || '';
+    });
+  });
+
+  function openQuickAdd(defaultType, prefillCode = '') {
+    resultCard.classList.remove('d-none');
+    foundPanel.classList.add('d-none');
+    notFoundPanel.classList.remove('d-none');
+    qcTypeSelect.value = defaultType;
+    syncQcTypeFields();
+    document.getElementById('missingCodeLabel').textContent = prefillCode || '(New Entry)';
+    if (defaultType === 'service') {
+      document.getElementById('qcCode').value = prefillCode;
+      document.getElementById('qcBarcode').value = '';
+    } else if (/^\d{8,13}$/.test(prefillCode)) {
+      document.getElementById('qcBarcode').value = prefillCode;
+      document.getElementById('qcCode').value = '';
+    } else if (prefillCode.startsWith('DI-')) {
+      document.getElementById('qcQrId').value = prefillCode;
+    } else {
+      document.getElementById('qcCode').value = prefillCode;
+    }
+  }
+
+  document.getElementById('scanToAddProductBtn').addEventListener('click', () => {
+    activeMode = 'product_barcode';
+    activeTypeHint = 'product';
+    openQuickAdd('product', '');
+  });
+  document.getElementById('scanToAddServiceBtn').addEventListener('click', () => {
+    activeMode = 'service_qr';
+    activeTypeHint = 'service';
+    openQuickAdd('service', '');
+  });
+
+  function getCart() {
+    try { return JSON.parse(localStorage.getItem('di_scan_cart') || '[]'); } catch (_) { return []; }
+  }
+  function saveCart(cart) {
+    localStorage.setItem('di_scan_cart', JSON.stringify(cart));
+    renderCart();
+  }
+  function addItemToCart(item, qty) {
+    const cart = getCart();
+    const existing = cart.find((c) => c.id === item.id);
+    const reqQty = parseFloat(qty || 1);
+    if (item.track_inventory && !item.allow_overselling) {
+      const nextTotal = (existing ? existing.qty : 0) + reqQty;
+      if (nextTotal > item.stock_quantity) {
+        statusEl.className = 'alert alert-danger small py-2 mb-3';
+        statusEl.textContent = `Insufficient stock for ${item.name} (Available: ${item.stock_quantity} ${item.unit_of_measurement}).`;
+        return false;
+      }
+    }
+    if (existing) {
+      existing.qty += reqQty;
+    } else {
+      cart.push({
+        id: item.id,
+        name: item.name,
+        description: item.description ? `${item.name} - ${item.description}` : item.name,
+        product_code: item.product_code,
+        hsn_sac: item.hsn_sac,
+        unit_price: item.unit_price,
+        tax_rate: item.tax_rate,
+        scanned_code: item.barcode_number || item.qr_identifier || item.product_code || item.name,
+        qty: reqQty,
+      });
+    }
+    saveCart(cart);
+    return true;
+  }
+
+  function renderCart() {
+    const cart = getCart();
+    const box = document.getElementById('scanCartList');
+    const checkoutBtn = document.getElementById('checkoutCartBtn');
+    if (cart.length === 0) {
+      box.innerHTML = '<span class="text-muted">Scan products or services continuously to build an invoice cart.</span>';
+      checkoutBtn.classList.add('disabled');
+      return;
+    }
+    checkoutBtn.classList.remove('disabled');
+    box.innerHTML = cart.map((it, idx) => `
+      <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border mb-2">
+        <div>
+          <div class="fw-semibold text-navy">${it.name}</div>
+          <div class="text-muted" style="font-size:0.76rem;">Qty: ${it.qty} &times; ${it.unit_price} (Tax ${it.tax_rate}%)</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger cart-del-btn" data-idx="${idx}"><i class="bi bi-x"></i></button>
+      </div>
+    `).join('');
+    box.querySelectorAll('.cart-del-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        const c = getCart();
+        c.splice(parseInt(b.dataset.idx, 10), 1);
+        saveCart(c);
+      });
+    });
+  }
+  renderCart();
+
+  document.getElementById('clearCartBtn').addEventListener('click', () => saveCart([]));
+  document.getElementById('checkoutCartBtn').addEventListener('click', () => {
+    window.location.href = "{{ url_for('invoices.create_invoice', from_cart=1) }}";
+  });
+
+  async function lookupCode(code, detectedFormat = '') {
+    const res = await fetch("{{ url_for('scanner.api_lookup') }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({ code, scan_mode: activeMode, item_type: activeTypeHint, detected_format: detectedFormat }),
+    });
+    const data = await res.json();
+    resultCard.classList.remove('d-none');
+
+    if (!data.valid) {
+      foundPanel.classList.add('d-none');
+      notFoundPanel.classList.add('d-none');
+      statusEl.className = 'alert alert-danger small py-2 mb-3';
+      statusEl.textContent = data.error || 'Invalid scanned code.';
+      return;
+    }
+
+    if (data.found && data.item) {
+      currentFoundItem = data.item;
+      notFoundPanel.classList.add('d-none');
+      foundPanel.classList.remove('d-none');
+      document.getElementById('foundTypeBadge').textContent = data.item.item_type.toUpperCase();
+      document.getElementById('foundName').textContent = data.item.name;
+      document.getElementById('foundCodes').textContent = [data.item.product_code, data.item.barcode_number, data.item.qr_identifier].filter(Boolean).join(' • ');
+      document.getElementById('foundPrice').textContent = data.item.unit_price_formatted;
+      document.getElementById('foundTax').textContent = `Tax: ${data.item.tax_rate}% | Unit: ${data.item.unit_of_measurement}`;
+      const img = document.getElementById('foundImg');
+      if (data.item.image_url) { img.src = data.item.image_url; img.classList.remove('d-none'); }
+      else { img.classList.add('d-none'); }
+      const stockRow = document.getElementById('foundStockRow');
+      if (data.item.track_inventory) {
+        stockRow.innerHTML = `<span class="badge ${data.item.is_low_stock ? 'bg-danger' : 'bg-success'} bg-opacity-10 ${data.item.is_low_stock ? 'text-danger' : 'text-success'}">Available Stock: ${data.item.stock_quantity} ${data.item.unit_of_measurement}</span>`;
+      } else {
+        stockRow.innerHTML = '<span class="badge bg-light text-muted border">Untracked / Service</span>';
+      }
+      statusEl.className = 'alert alert-success small py-2 mb-3';
+      statusEl.textContent = `Found: ${data.item.name}`;
+    } else {
+      currentFoundItem = null;
+      openQuickAdd(activeTypeHint === 'service' ? 'service' : 'product', data.code || code);
+      statusEl.className = 'alert alert-warning small py-2 mb-3';
+      statusEl.textContent = `Code "${data.code || code}" not found. Create it below.`;
+    }
+  }
+
+  document.getElementById('addToCartBtn').addEventListener('click', () => {
+    if (!currentFoundItem) return;
+    if (addItemToCart(currentFoundItem, document.getElementById('foundQtyInput').value)) {
+      statusEl.className = 'alert alert-success small py-2 mb-3';
+      statusEl.textContent = `Added ${currentFoundItem.name} to Scan Cart.`;
+    }
+  });
+
+  document.getElementById('manualLookupForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = document.getElementById('manualCodeInput').value.trim();
+    if (code) lookupCode(code, 'Manual');
+  });
+
+  document.getElementById('quickCreateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const payload = Object.fromEntries(formData.entries());
+    payload.track_inventory = document.getElementById('qcTrackInv').checked;
+
+    const res = await fetch("{{ url_for('scanner.api_quick_create') }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      statusEl.className = 'alert alert-danger small py-2 mb-3';
+      statusEl.textContent = data.error || 'Could not save item.';
+      return;
+    }
+    addItemToCart(data.item, 1);
+    e.target.reset();
+    notFoundPanel.classList.add('d-none');
+    statusEl.className = 'alert alert-success small py-2 mb-3';
+    statusEl.textContent = `Saved "${data.item.name}" to catalogue and added to Scan Cart!`;
+  });
+
+  new DeepScannerController({
+    readerId: 'hubQrReader',
+    cameraSelect: document.getElementById('hubCameraSelect'),
+    startBtn: document.getElementById('hubStartBtn'),
+    stopBtn: document.getElementById('hubStopBtn'),
+    torchBtn: document.getElementById('hubTorchBtn'),
+    statusEl: statusEl,
+    soundToggle: document.getElementById('scanSoundToggle'),
+    onScan: (code, fmt) => lookupCode(code, fmt),
+  });
+});
+</script>
+{% endblock %}

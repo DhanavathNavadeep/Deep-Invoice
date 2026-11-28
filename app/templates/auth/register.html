@@ -1,0 +1,69 @@
+{% extends "base_public.html" %}
+{% block title %}Create Account | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 540px;">
+    <div class="saas-card p-4 p-lg-5 fade-in-up">
+      <div class="text-center mb-4">
+        <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img mx-auto mb-3" style="height: 76px;">
+        <h2 class="fw-bold text-navy mb-1">Create Your Workspace</h2>
+        <p class="small text-muted mb-0">{{ app_tagline }}</p>
+      </div>
+      <form method="post" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="regName" class="form-label fw-semibold">Full Name</label>
+            <input id="regName" name="full_name" type="text" class="form-control" required placeholder="Navadeep Sharma">
+          </div>
+          <div class="col-md-6">
+            <label for="regBusiness" class="form-label fw-semibold">Business Name</label>
+            <input id="regBusiness" name="business_name" type="text" class="form-control" required placeholder="Apex Digital Studio">
+          </div>
+          <div class="col-md-8">
+            <label for="regEmail" class="form-label fw-semibold">Work Email</label>
+            <input id="regEmail" name="email" type="email" class="form-control" required placeholder="you@company.com">
+          </div>
+          <div class="col-md-4">
+            <label for="regCurrency" class="form-label fw-semibold">Currency</label>
+            <select id="regCurrency" name="currency" class="form-select">
+              <option value="INR" selected>INR (₹)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="regPassword" class="form-label fw-semibold">Password</label>
+            <div class="input-group">
+              <input id="regPassword" name="password" type="password" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Min. 8 characters">
+              <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="regPassword" aria-label="Show password" title="Show or hide password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label for="regConfirm" class="form-label fw-semibold">Confirm Password</label>
+            <div class="input-group">
+              <input id="regConfirm" name="confirm_password" type="password" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Repeat password">
+              <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="regConfirm" aria-label="Show password" title="Show or hide password">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-12">
+            <label for="regRef" class="form-label small fw-semibold text-muted">Referral Code (Optional)</label>
+            <input id="regRef" name="referral_code" type="text" class="form-control form-control-sm text-uppercase" value="{{ ref_code or '' }}" placeholder="e.g., DEEP1A2B3C">
+          </div>
+          <div class="col-12 mt-3">
+            <button type="submit" class="btn btn-electric w-100 py-2">Create Free Account</button>
+          </div>
+        </div>
+      </form>
+      <div class="text-center small text-muted mt-4">
+        Already have an account? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

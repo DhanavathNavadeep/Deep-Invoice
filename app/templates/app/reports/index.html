@@ -1,0 +1,66 @@
+{% extends "base_app.html" %}
+{% block title %}Reports &amp; Analytics | DEEP INVOICE{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+{% block page_subtitle %}Sales, expenses, income vs expense, GST summaries, CSV &amp; PDF exports{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Documents</div><div class="h4 fw-bold text-navy mb-0">{{ summary.invoice_count }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Total Sales</div><div class="h5 fw-bold text-navy mb-0">{{ summary.total_billed|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Collected</div><div class="h5 fw-bold text-success mb-0">{{ summary.total_paid|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Pending</div><div class="h5 fw-bold text-primary mb-0">{{ summary.total_pending|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Total GST</div><div class="h5 fw-bold text-info mb-0">{{ summary.total_gst|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="stat-card"><div class="small text-muted">Expenses</div><div class="h5 fw-bold text-danger mb-0">{{ summary.total_expenses|currency(biz.currency) }}</div></div></div>
+</div>
+
+<div class="saas-card p-3 mb-4">
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    {% for key, label in tabs %}
+      <a href="{{ url_for('reports.index', tab=key, start_date=start_date, end_date=end_date) }}"
+         class="btn btn-sm {% if active_tab == key %}btn-electric{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <form method="get" class="row g-2 align-items-end">
+    <input type="hidden" name="tab" value="{{ active_tab }}">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">From Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">To Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-navy btn-sm w-100">Apply Filter</button>
+    </div>
+    <div class="col-md-4 text-md-end d-flex gap-2 justify-content-md-end">
+      <a href="{{ url_for('reports.export_csv', tab=active_tab, start_date=start_date, end_date=end_date) }}" class="btn btn-outline-success btn-sm px-3">
+        <i class="bi bi-filetype-csv me-1"></i> Export CSV
+      </a>
+      <a href="{{ url_for('reports.export_pdf', tab=active_tab, start_date=start_date, end_date=end_date) }}" class="btn btn-outline-danger btn-sm px-3">
+        <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF
+      </a>
+    </div>
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden">
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted small">No records available for this report view and date range.</div>
+  {% endif %}
+</div>
+{% endblock %}

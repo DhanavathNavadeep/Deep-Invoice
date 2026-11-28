@@ -1,0 +1,124 @@
+{% extends "base_app.html" %}
+{% block title %}Payments | DEEP INVOICE{% endblock %}
+{% block page_title %}Payment Management{% endblock %}
+{% block page_subtitle %}Track paid, unpaid, partially paid, and overdue invoices &bull; Manual ledger recording{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border small mb-4 d-flex align-items-center gap-2">
+  <i class="bi bi-info-circle text-primary"></i>
+  <span><strong>Manual Payment Ledger:</strong> Record offline, cash, cheque, bank transfer, or UPI payments received outside the app. DEEP INVOICE does not process live online card/UPI transactions.</span>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <!-- Invoice Payment Status Filter -->
+    <div class="saas-card p-3 mb-4">
+      <div class="d-flex flex-wrap gap-2">
+        {% for key, lbl in [('all','All'), ('paid','Paid'), ('sent','Unpaid'), ('partially_paid','Partially Paid'), ('overdue','Overdue')] %}
+          <a href="{{ url_for('payments.list_payments', status=key) }}"
+             class="btn btn-sm {% if status_filter == key %}btn-navy{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">{{ lbl }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="saas-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Invoices by Payment Status</h6></div>
+      {% if invoices %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead><tr><th>Invoice #</th><th>Customer</th><th>Due Date</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td><a href="{{ url_for('invoices.detail_invoice', invoice_id=inv.id) }}" class="fw-semibold text-decoration-none">{{ inv.invoice_number }}</a></td>
+              <td>{{ inv.customer_name }}</td>
+              <td class="small">{{ inv.due_date|date_fmt }}</td>
+              <td class="text-end text-success">{{ inv.amount_paid|currency(inv.currency) }}</td>
+              <td class="text-end fw-semibold {% if inv.balance_due > 0 %}text-danger{% endif %}">{{ inv.balance_due|currency(inv.currency) }}</td>
+              <td><span class="badge-status status-{{ inv.effective_status }}">{{ inv.effective_status|replace('_', ' ')|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No invoices match this payment filter.</div>
+      {% endif %}
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Recorded Payment Transactions</h6></div>
+      {% if payments %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead><tr><th>Date</th><th>Invoice</th><th>Method</th><th>Reference</th><th class="text-end">Amount</th><th></th></tr></thead>
+          <tbody>
+            {% for pm in payments %}
+            <tr>
+              <td class="small">{{ pm.payment_date|date_fmt }}</td>
+              <td><a href="{{ url_for('invoices.detail_invoice', invoice_id=pm.invoice.id) }}" class="fw-semibold text-decoration-none">{{ pm.invoice.invoice_number }}</a></td>
+              <td><span class="badge bg-light text-navy border">{{ pm.method }}</span></td>
+              <td class="small text-muted">{{ pm.reference or '—' }}</td>
+              <td class="text-end fw-bold text-success">{{ pm.amount|currency(pm.invoice.currency) }}</td>
+              <td class="text-end">
+                <form action="{{ url_for('payments.delete_payment', payment_id=pm.id) }}" method="post" data-confirm="Remove this payment entry?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No payments have been recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4">
+      <h5 class="fw-bold text-navy mb-3">Record Manual Payment</h5>
+      {% if open_invoices %}
+      <form action="{{ url_for('payments.record_payment') }}" method="post" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label for="pmInv" class="form-label small fw-semibold">Select Invoice</label>
+          <select id="pmInv" name="invoice_id" class="form-select form-select-sm" required>
+            {% for inv in open_invoices %}
+              <option value="{{ inv.id }}">{{ inv.invoice_number }} — {{ inv.customer_name }} (Due: {{ inv.balance_due|currency(inv.currency) }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label for="pmAmt" class="form-label small fw-semibold">Amount</label>
+          <input id="pmAmt" name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required placeholder="0.00">
+        </div>
+        <div class="mb-2">
+          <label for="pmDate" class="form-label small fw-semibold">Payment Date</label>
+          <input id="pmDate" name="payment_date" type="date" class="form-control form-control-sm" required value="{{ today_iso }}">
+        </div>
+        <div class="mb-2">
+          <label for="pmMethod" class="form-label small fw-semibold">Payment Method</label>
+          <select id="pmMethod" name="method" class="form-select form-select-sm">
+            {% for m in methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label for="pmRef" class="form-label small fw-semibold">Transaction Reference</label>
+          <input id="pmRef" name="reference" type="text" class="form-control form-control-sm" placeholder="UTR / Cheque # / Receipt">
+        </div>
+        <div class="mb-3">
+          <label for="pmNotes" class="form-label small fw-semibold">Notes</label>
+          <textarea id="pmNotes" name="notes" rows="2" class="form-control form-control-sm"></textarea>
+        </div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Record Payment</button>
+      </form>
+      {% else %}
+      <p class="small text-muted mb-0">All non-cancelled invoices are fully paid!</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

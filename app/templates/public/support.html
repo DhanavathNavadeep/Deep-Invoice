@@ -1,0 +1,122 @@
+{% extends "base_public.html" %}
+{% block title %}Help &amp; Support | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">SUPPORT CENTER</span>
+    <h1 class="fw-bold">Support, Feedback &amp; Ticket Tracking</h1>
+    <p class="lead text-light opacity-75 mb-0">Submit a support request, product feedback, or bug report to {{ tech_company }}.</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="saas-card p-4 mb-4">
+          <h4 class="fw-bold text-navy mb-3">Submit Support Ticket / Feedback / Bug Report</h4>
+          <form method="post" data-loading="true">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="ticketType" class="form-label fw-semibold">Request Type</label>
+                <select id="ticketType" name="ticket_type" class="form-select">
+                  <option value="support">General Support</option>
+                  <option value="feedback">Product Feedback</option>
+                  <option value="bug">Bug Report</option>
+                  <option value="sales">Plan / Sales Inquiry</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="supportName" class="form-label fw-semibold">Your Name</label>
+                <input id="supportName" name="name" type="text" class="form-control" required value="{{ current_user.full_name if current_user.is_authenticated else '' }}">
+              </div>
+              <div class="col-md-4">
+                <label for="supportEmail" class="form-label fw-semibold">Email Address</label>
+                <input id="supportEmail" name="email" type="email" class="form-control" required value="{{ current_user.email if current_user.is_authenticated else '' }}">
+              </div>
+              <div class="col-12">
+                <label for="supportSubject" class="form-label fw-semibold">Subject</label>
+                <input id="supportSubject" name="subject" type="text" class="form-control" required placeholder="e.g., GST setup question or bug details">
+              </div>
+              <div class="col-12">
+                <label for="supportMessage" class="form-label fw-semibold">Message</label>
+                <textarea id="supportMessage" name="message" rows="5" class="form-control" required placeholder="Describe your request, feedback, or steps to reproduce..."></textarea>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-electric px-4 py-2">Submit Ticket</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <!-- Public Ticket Tracker -->
+        <div class="saas-card p-4 mb-4">
+          <h5 class="fw-bold text-navy mb-3">Track Support Ticket</h5>
+          <form method="get" class="row g-2">
+            <div class="col-4">
+              <input name="ticket_id" type="number" min="1" class="form-control form-control-sm" required placeholder="Ticket #" value="{{ lookup_id }}">
+            </div>
+            <div class="col-8">
+              <input name="email" type="email" class="form-control form-control-sm" required placeholder="Email used" value="{{ lookup_email }}">
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-navy btn-sm w-100">Check Ticket Status</button>
+            </div>
+          </form>
+          {% if tracked_ticket %}
+            <div class="p-3 rounded-3 bg-light border mt-3 small">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong>#{{ tracked_ticket.id }} &bull; {{ tracked_ticket.ticket_type|title }}</strong>
+                <span class="badge bg-primary text-uppercase">{{ tracked_ticket.status|replace('_', ' ') }}</span>
+              </div>
+              <div class="fw-semibold text-navy">{{ tracked_ticket.subject }}</div>
+              <div class="text-muted mt-1">{{ tracked_ticket.message }}</div>
+              {% if tracked_ticket.admin_notes %}
+                <div class="mt-2 p-2 rounded bg-white border text-primary"><strong>Support Response:</strong> {{ tracked_ticket.admin_notes }}</div>
+              {% endif %}
+            </div>
+          {% elif lookup_id %}
+            <div class="small text-danger mt-2">No ticket found matching that ID and email address.</div>
+          {% endif %}
+        </div>
+
+        <div class="saas-card p-4 mb-4">
+          <h5 class="fw-bold text-navy mb-2">Documentation &amp; Contact</h5>
+          <p class="small text-muted mb-2">Looking for step-by-step setup guides for GST, Quotations, Inventory, or Customer Portal?</p>
+          <p class="small mb-3">
+            <i class="bi bi-envelope-fill text-primary me-1"></i>
+            <strong>Support Email:</strong>
+            <a href="mailto:{{ support_email }}" class="text-decoration-none fw-semibold">{{ support_email }}</a>
+          </p>
+          <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ url_for('public.help_docs') }}" class="btn btn-outline-primary btn-sm">Read User Guide</a>
+            <a href="{{ url_for('public.contact') }}" class="btn btn-outline-secondary btn-sm">Contact Info</a>
+          </div>
+        </div>
+
+        {% if user_tickets %}
+        <div class="saas-card p-4">
+          <h5 class="fw-bold text-navy mb-3">Your Recent Tickets</h5>
+          <div class="d-grid gap-2">
+            {% for t in user_tickets %}
+              <div class="p-3 rounded-3 bg-light border small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong class="text-navy">#{{ t.id }} {{ t.subject }}</strong>
+                  <span class="badge bg-secondary text-uppercase">{{ t.status }}</span>
+                </div>
+                <div class="text-muted">{{ t.ticket_type|title }} &bull; {{ t.created_at|date_fmt }}</div>
+                {% if t.admin_notes %}
+                  <div class="text-primary mt-1"><strong>Response:</strong> {{ t.admin_notes }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

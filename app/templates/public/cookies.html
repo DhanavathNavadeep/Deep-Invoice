@@ -1,0 +1,16 @@
+{% extends "base_public.html" %}
+{% block title %}Cookie Policy | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 860px;">
+    <div class="saas-card p-4 p-lg-5">
+      <h1 class="fw-bold text-navy mb-2">Cookie Policy</h1>
+      <p class="text-muted small mb-4">DEEP INVOICE &bull; Powered by {{ tech_company }} | {{ parent_company }}</p>
+      <h5 class="fw-bold text-navy">1. Essential Session &amp; Security Cookies</h5>
+      <p class="text-muted small">DEEP INVOICE uses strictly necessary `HttpOnly` session cookies for user authentication, workspace session persistence, and CSRF protection (`SameSite=Lax`). These cookies are essential for application security and cannot be disabled while signed in.</p>
+      <h5 class="fw-bold text-navy">2. Local Interface Preferences</h5>
+      <p class="text-muted small mb-0">Browser `localStorage` is used locally on your device to remember your Light/Dark mode preference and collapsible sidebar state. We do not use third-party advertising or cross-site tracking cookies.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

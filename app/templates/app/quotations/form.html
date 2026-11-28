@@ -1,0 +1,135 @@
+{% extends "base_app.html" %}
+{% block title %}Create Quotation | DEEP INVOICE{% endblock %}
+{% block page_title %}Create Quotation{% endblock %}
+{% block page_subtitle %}Prepare an estimate with expiry date, GST support, and instant PDF export{% endblock %}
+
+{% block content %}
+<form id="invoiceForm" method="post" data-loading="true"
+      data-seller-state="{{ biz.state or '' }}"
+      data-default-tax="{{ biz.default_tax_rate or '18.00' }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="saas-card p-4 mb-4">
+        <div class="row g-3">
+          <div class="col-md-4"><label class="form-label fw-semibold">Quotation #</label><input name="quotation_number" type="text" class="form-control fw-semibold" required value="{{ suggested_number }}"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">Date</label><input name="quotation_date" type="date" class="form-control" required value="{{ default_date }}"></div>
+          <div class="col-md-3"><label class="form-label fw-semibold">Expiry Date</label><input name="expiry_date" type="date" class="form-control" required value="{{ default_expiry }}"></div>
+          <div class="col-md-2">
+            <label for="currencySelect" class="form-label fw-semibold">Currency</label>
+            <select id="currencySelect" name="currency" class="form-select">
+              {% for code in ['INR', 'USD', 'EUR', 'GBP'] %}<option value="{{ code }}" {% if biz.currency == code %}selected{% endif %}>{{ code }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <hr class="my-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold text-navy mb-0">Customer</h5>
+          <select id="customerSelect" name="customer_id" class="form-select form-select-sm" style="max-width: 260px;">
+            <option value="">-- Choose Saved Customer --</option>
+            {% for c in customers %}
+              <option value="{{ c.id }}" data-name="{{ c.name }}" data-business="{{ c.business_name or '' }}" data-phone="{{ c.phone or '' }}" data-email="{{ c.email or '' }}" data-address="{{ c.billing_address or '' }}" data-state="{{ c.state or '' }}" data-gstin="{{ c.gstin or '' }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label fw-semibold">Customer Name <span class="text-danger">*</span></label><input id="customerNameInput" name="customer_name" type="text" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">Business Name</label><input id="customerBusinessInput" name="customer_business_name" type="text" class="form-control"></div>
+          <div class="col-md-4"><label class="form-label fw-semibold">Phone</label><input id="customerPhoneInput" name="customer_phone" type="text" class="form-control"></div>
+          <div class="col-md-4"><label class="form-label fw-semibold">Email</label><input id="customerEmailInput" name="customer_email" type="email" class="form-control"></div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">State</label>
+            <select id="customerStateInput" name="customer_state" class="form-select"><option value="">-- Select --</option>{% for st in states %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-8"><label class="form-label fw-semibold">Address</label><textarea id="customerAddressInput" name="customer_address" rows="2" class="form-control"></textarea></div>
+          <div class="col-md-4"><label class="form-label fw-semibold">Buyer GSTIN</label><input id="customerGstinInput" name="customer_gstin" type="text" class="form-control text-uppercase" maxlength="15"></div>
+        </div>
+      </div>
+
+      <div class="saas-card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold text-navy mb-0">Line Items</h5>
+          <button type="button" id="addLineItemBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i> Add Item</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle small mb-0">
+            <thead class="table-light">
+              <tr><th>Product</th><th>Description</th><th class="gst-only-section">HSN/SAC</th><th>Qty</th><th>Unit Price</th><th>Disc %</th><th>Tax %</th><th class="text-end">Total</th><th></th></tr>
+            </thead>
+            <tbody id="invoiceItemsBody">
+              <tr class="invoice-item-row">
+                <td>
+                  <input type="hidden" name="item_product_id[]" class="item-product-id">
+                  <input type="hidden" name="item_code[]" class="item-code">
+                  <select class="form-select form-select-sm item-product-select">
+                    <option value="">Custom Item</option>
+                    {% for p in products %}<option value="{{ p.id }}" data-code="{{ p.product_code or '' }}" data-hsn="{{ p.hsn_sac or '' }}" data-desc="{{ p.name }}" data-price="{{ p.unit_price }}" data-tax="{{ p.tax_rate }}">{{ p.name }}</option>{% endfor %}
+                  </select>
+                </td>
+                <td><input type="text" name="item_description[]" class="form-control form-control-sm item-desc" required></td>
+                <td class="gst-only-section"><input type="text" name="item_hsn[]" class="form-control form-control-sm item-hsn"></td>
+                <td><input type="number" step="0.001" min="0.001" name="item_qty[]" class="form-control form-control-sm item-qty calc-trigger" required value="1"></td>
+                <td><input type="number" step="0.01" min="0" name="item_price[]" class="form-control form-control-sm item-price calc-trigger" required value="0.00"></td>
+                <td><input type="number" step="0.01" min="0" max="100" name="item_discount[]" class="form-control form-control-sm item-discount calc-trigger" value="0"></td>
+                <td><input type="number" step="0.01" min="0" max="100" name="item_tax[]" class="form-control form-control-sm item-tax calc-trigger" value="{{ biz.default_tax_rate or '18.00' }}"></td>
+                <td class="text-end fw-semibold item-line-total">₹0.00</td>
+                <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-row-btn"><i class="bi bi-x-lg"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="saas-card p-4">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label fw-semibold">Notes</label><textarea name="notes" rows="2" class="form-control">{{ biz.default_notes or '' }}</textarea></div>
+          <div class="col-md-6"><label class="form-label fw-semibold">Terms &amp; Conditions</label><textarea name="terms_conditions" rows="2" class="form-control">{{ biz.default_terms or '' }}</textarea></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="saas-card p-4 mb-4">
+        <h5 class="fw-bold text-navy mb-3">GST &amp; Color</h5>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" id="gstEnabledToggle" name="is_gst_enabled" {% if biz.default_gst_enabled %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="gstEnabledToggle">Enable India GST</label>
+        </div>
+        <div class="gst-only-section mb-3">
+          <label class="form-label small fw-semibold">Place of Supply</label>
+          <select id="placeOfSupplyInput" name="place_of_supply" class="form-select form-select-sm mb-2">
+            <option value="">-- Match State --</option>
+            {% for st in states %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+          </select>
+          <span id="gstSupplyBadge" class="badge bg-primary bg-opacity-10 text-primary w-100 py-2">Intra-State</span>
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Accent Color</label>
+          <input name="accent_color" type="color" class="form-control form-control-color w-100" value="{{ biz.accent_color or '#2563EB' }}">
+        </div>
+      </div>
+
+      <div class="saas-card p-4">
+        <h5 class="fw-bold text-navy mb-3">Quotation Summary</h5>
+        <dl class="row small mb-3">
+          <dt class="col-6 text-muted">Subtotal</dt><dd class="col-6 text-end" id="sumSubtotal">₹0.00</dd>
+          <dt class="col-6 text-muted">Tax</dt><dd class="col-6 text-end" id="sumTax">₹0.00</dd>
+        </dl>
+        <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center mb-4">
+          <span class="fw-bold text-navy">Quoted Total</span>
+          <span class="h4 fw-bold text-primary mb-0" id="sumGrandTotal">₹0.00</span>
+        </div>
+        <div class="d-grid gap-2">
+          <button type="submit" name="save_action" value="send" class="btn btn-electric py-2">Save &amp; Send Quotation</button>
+          <button type="submit" name="save_action" value="draft" class="btn btn-outline-secondary py-2">Save as Draft</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/invoice_form.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base_app.html" %}
+{% block title %}Expenses | DEEP INVOICE{% endblock %}
+{% block page_title %}Expense Management{% endblock %}
+{% block page_subtitle %}Track business expenses, receipts, category breakdowns, and Income vs Expense cashflow{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Filtered Expenses</div><div class="h4 fw-bold text-danger mb-0">{{ total_expenses|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">This Month</div><div class="h4 fw-bold text-navy mb-0">{{ this_month_exp|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Collected Income</div><div class="h4 fw-bold text-success mb-0">{{ total_collected_income|currency(biz.currency) }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Net Cashflow</div><div class="h4 fw-bold {% if net_cashflow >= 0 %}text-primary{% else %}text-danger{% endif %} mb-0">{{ net_cashflow|currency(biz.currency) }}</div></div></div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3">Income vs Expense Analysis (Last 6 Months)</h6>
+      <div style="height: 230px;">
+        <canvas id="incomeVsExpenseChart"
+          data-months='{{ chart_months|tojson }}'
+          data-income='{{ chart_income|tojson }}'
+          data-expense='{{ chart_expense|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3">Category-wise Expenses</h6>
+      <div style="height: 230px;">
+        <canvas id="expenseCategoryChart"
+          data-labels='{{ cat_labels|tojson }}'
+          data-values='{{ cat_values|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-3 mb-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-3"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search title..."></div>
+        <div class="col-md-3">
+          <select name="category" class="form-select form-select-sm">
+            <option value="">All Categories</option>
+            {% for cat in categories %}<option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2"><input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm"></div>
+        <div class="col-md-2"><input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm"></div>
+        <div class="col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Filter</button>
+          <a href="{{ url_for('expenses.export_csv') }}" class="btn btn-outline-success btn-sm" title="Export CSV"><i class="bi bi-filetype-csv"></i></a>
+        </div>
+      </form>
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      {% if expenses %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>Date</th><th>Title &amp; Category</th><th>Method</th><th class="text-end">Amount</th><th>Receipt</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for e in expenses %}
+            <tr>
+              <td>{{ e.expense_date|date_fmt }}</td>
+              <td>
+                <div class="fw-bold text-navy">{{ e.title }}</div>
+                <span class="badge bg-light text-dark border">{{ e.category }}</span>
+              </td>
+              <td>{{ e.payment_method }}</td>
+              <td class="text-end fw-bold text-danger">{{ e.amount|currency(biz.currency) }}</td>
+              <td>
+                {% if e.receipt_filename %}
+                  <a href="{{ url_for('expenses.view_receipt', expense_id=e.id) }}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-paperclip"></i></a>
+                {% else %}—{% endif %}
+              </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editExp{{ e.id }}"><i class="bi bi-pencil"></i></button>
+                <form action="{{ url_for('expenses.delete_expense', expense_id=e.id) }}" method="post" class="d-inline" data-confirm="Delete expense '{{ e.title }}'?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted small">No expenses recorded yet. Add your first expense on the right.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4">
+      <h5 class="fw-bold text-navy mb-3">Add Expense</h5>
+      <form action="{{ url_for('expenses.create_expense') }}" method="post" enctype="multipart/form-data" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label small fw-semibold">Expense Title <span class="text-danger">*</span></label><input name="title" type="text" class="form-control form-control-sm" required placeholder="e.g., Office Internet"></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select form-select-sm">{% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-6"><label class="form-label small fw-semibold">Amount</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required></div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label small fw-semibold">Date</label><input name="expense_date" type="date" class="form-control form-control-sm" required value="{{ today_iso }}"></div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Payment Method</label>
+            <select name="payment_method" class="form-select form-select-sm">{% for m in methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
+          </div>
+        </div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Description</label><textarea name="description" rows="2" class="form-control form-control-sm"></textarea></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Receipt (PNG, JPG, PDF)</label><input name="receipt" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" class="form-control form-control-sm"></div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Record Expense</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% for e in expenses %}
+<div class="modal fade" id="editExp{{ e.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content rounded-4">
+      <form action="{{ url_for('expenses.edit_expense', expense_id=e.id) }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold text-navy">Edit Expense</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-2"><label class="form-label small fw-semibold">Title</label><input name="title" class="form-control form-control-sm" required value="{{ e.title }}"></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small fw-semibold">Category</label><select name="category" class="form-select form-select-sm">{% for cat in categories %}<option value="{{ cat }}" {% if e.category == cat %}selected{% endif %}>{{ cat }}</option>{% endfor %}</select></div>
+            <div class="col-6"><label class="form-label small fw-semibold">Amount</label><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" required value="{{ e.amount }}"></div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small fw-semibold">Date</label><input name="expense_date" type="date" class="form-control form-control-sm" required value="{{ e.expense_date.isoformat() }}"></div>
+            <div class="col-6"><label class="form-label small fw-semibold">Method</label><select name="payment_method" class="form-select form-select-sm">{% for m in methods %}<option value="{{ m }}" {% if e.payment_method == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Description</label><textarea name="description" rows="2" class="form-control form-control-sm">{{ e.description or '' }}</textarea></div>
+          <div><label class="form-label small fw-semibold">Replace Receipt</label><input name="receipt" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" class="form-control form-control-sm"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-electric btn-sm">Update</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

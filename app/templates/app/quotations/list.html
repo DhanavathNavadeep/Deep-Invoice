@@ -1,0 +1,55 @@
+{% extends "base_app.html" %}
+{% block title %}Quotations | DEEP INVOICE{% endblock %}
+{% block page_title %}Quotations &amp; Estimates{% endblock %}
+{% block page_subtitle %}Create proposals, share via WhatsApp or PDF, and convert accepted quotes into invoices{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search quote #, customer..."></div>
+    <div class="col-md-3">
+      <select name="status" class="form-select form-select-sm">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Statuses</option>
+        {% for st in ['draft', 'sent', 'accepted', 'rejected', 'expired', 'converted'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><button type="submit" class="btn btn-navy btn-sm w-100">Filter</button></div>
+    <div class="col-md-2"><a href="{{ url_for('quotations.create_quotation') }}" class="btn btn-electric btn-sm w-100"><i class="bi bi-plus-lg me-1"></i> New Quote</a></div>
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden">
+  {% if quotations %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead><tr><th>Quote #</th><th>Customer</th><th>Date</th><th>Valid Until</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for qt in quotations %}
+        <tr>
+          <td><a href="{{ url_for('quotations.detail_quotation', quotation_id=qt.id) }}" class="fw-bold text-navy text-decoration-none">{{ qt.quotation_number }}</a></td>
+          <td>{{ qt.customer_name }}</td>
+          <td class="small">{{ qt.quotation_date|date_fmt }}</td>
+          <td class="small">{{ qt.expiry_date|date_fmt }}</td>
+          <td class="text-end fw-semibold">{{ qt.grand_total|currency(qt.currency) }}</td>
+          <td><span class="badge-status status-{{ qt.effective_status }}">{{ qt.effective_status|title }}</span></td>
+          <td class="text-end">
+            <a href="{{ url_for('quotations.detail_quotation', quotation_id=qt.id) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+            <a href="{{ url_for('quotations.download_pdf', quotation_id=qt.id) }}" class="btn btn-sm btn-outline-primary" title="PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted">
+    <i class="bi bi-file-earmark-check fs-1 d-block mb-2 opacity-50"></i>
+    <h6 class="fw-bold text-navy">No Quotations Yet</h6>
+    <p class="small mb-3">Create a professional quotation and convert it into an invoice when accepted.</p>
+    <a href="{{ url_for('quotations.create_quotation') }}" class="btn btn-electric btn-sm px-3">Create Quotation</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

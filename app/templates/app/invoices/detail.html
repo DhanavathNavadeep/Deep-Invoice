@@ -1,0 +1,459 @@
+{% extends "base_app.html" %}
+{% block title %}{{ invoice.doc_type_label }} {{ invoice.invoice_number }} | DEEP INVOICE{% endblock %}
+{% block page_title %}{{ invoice.doc_type_label }} {{ invoice.invoice_number }}{% endblock %}
+{% block page_subtitle %}Created {{ invoice.invoice_date|date_fmt }} &bull; Due {{ invoice.due_date|date_fmt }}{% endblock %}
+
+{% block content %}
+{% if dispatch_info %}
+<div class="alert alert-info border border-primary border-opacity-25 rounded-4 shadow-sm p-3 mb-4 no-print">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div class="fw-bold text-navy"><i class="bi bi-send-check-fill text-primary me-1"></i> Customer Delivery Ready ({{ invoice.invoice_number }})</div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  <div class="small d-grid gap-1 mb-2">
+    {% if dispatch_info.email_info %}
+      <div><strong>Email:</strong> {{ dispatch_info.email_info }}</div>
+    {% endif %}
+    {% if dispatch_info.sms_info %}
+      <div><strong>Messages / SMS:</strong> {{ dispatch_info.sms_info }}</div>
+    {% endif %}
+    {% if dispatch_info.portal_url %}
+      <div>
+        <strong>Customer Portal Link:</strong>
+        <a href="{{ dispatch_info.portal_url }}" target="_blank" rel="noopener" class="fw-semibold">{{ dispatch_info.portal_url }}</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if dispatch_info.auto_whatsapp %}
+      <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+        <i class="bi bi-whatsapp me-1"></i> Open WhatsApp Now
+      </a>
+    {% endif %}
+    {% if dispatch_info.auto_sms %}
+      <a href="{{ sms_url }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-chat-dots-fill me-1"></i> Open Messages (SMS) Now
+      </a>
+    {% endif %}
+    <button type="button" class="btn btn-outline-secondary btn-sm copy-share-msg-btn">
+      <i class="bi bi-clipboard me-1"></i> Copy Message
+    </button>
+  </div>
+</div>
+{% endif %}
+
+<div class="saas-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2 no-print">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="badge-status status-{{ invoice.effective_status }}">{{ invoice.effective_status|replace('_', ' ')|title }}</span>
+    <span class="badge bg-light text-navy border">{{ invoice.doc_type_label }}</span>
+    {% if invoice.is_draft_document %}
+      <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i> Draft / Pending Owner Verification</span>
+    {% endif %}
+    {% if invoice.is_issued_immutable %}
+      <span class="badge bg-info bg-opacity-10 text-info"><i class="bi bi-lock me-1"></i> Issued (Audit Locked)</span>
+    {% endif %}
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <form method="get" class="d-flex align-items-center gap-1">
+      <select name="template" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Preview template">
+        {% for key, meta in templates.items() %}
+          <option value="{{ key }}" {% if preview_tpl == key %}selected{% endif %}>Template: {{ meta.label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <a href="{{ url_for('invoices.download_pdf', invoice_id=invoice.id, template=preview_tpl) }}" class="btn btn-electric btn-sm px-3">
+      <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+    </a>
+    <a href="{{ url_for('invoices.print_invoice', invoice_id=invoice.id, template=preview_tpl) }}" target="_blank" class="btn btn-outline-secondary btn-sm rounded-3">
+      <i class="bi bi-printer me-1"></i> Print
+    </a>
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm rounded-3" title="Share via WhatsApp">
+      <i class="bi bi-whatsapp me-1"></i> WhatsApp
+    </a>
+    <a href="{{ sms_url }}" class="btn btn-outline-primary btn-sm rounded-3" title="Send via Mobile SMS / Messages">
+      <i class="bi bi-chat-dots me-1"></i> Messages
+    </a>
+    <button type="button" id="nativeShareInvBtn" class="btn btn-outline-secondary btn-sm rounded-3 d-none" title="Share on Device">
+      <i class="bi bi-share me-1"></i> Share
+    </button>
+
+    {% if not invoice.is_issued_immutable and invoice.status != 'cancelled' %}
+      <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="btn btn-outline-primary btn-sm rounded-3">
+        <i class="bi bi-pencil me-1"></i> Edit
+      </a>
+    {% endif %}
+
+    <form action="{{ url_for('invoices.duplicate_invoice', invoice_id=invoice.id) }}" method="post" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-copy me-1"></i> Duplicate</button>
+    </form>
+
+    {% if invoice.status == 'draft' %}
+      <form action="{{ url_for('invoices.update_status', invoice_id=invoice.id) }}" method="post" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="issue">
+        <button type="submit" class="btn btn-navy btn-sm rounded-3">Finalize</button>
+      </form>
+      <form action="{{ url_for('invoices.delete_draft_invoice', invoice_id=invoice.id) }}" method="post" class="d-inline" data-confirm="Delete draft {{ invoice.invoice_number }} permanently?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-danger btn-sm rounded-3"><i class="bi bi-trash"></i></button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="invoice-paper tpl-{{ preview_tpl }}" style="--inv-accent: {{ invoice.accent_color or '#2563EB' }};">
+      {% if invoice.is_draft_document %}
+      <div class="alert alert-warning py-2 small fw-semibold mb-4">
+        <i class="bi bi-info-circle me-1"></i> DRAFT — Please verify applicable tax rules, HSN/SAC codes, and document details before final tax filing.
+      </div>
+      {% endif %}
+
+      <div class="paper-header paper-accent-bar pb-4 mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          {% if biz.logo_filename %}
+            <img src="{{ url_for('static', filename='uploads/' ~ biz.logo_filename) }}" alt="{{ invoice.seller_name }}" style="max-height: 54px;" class="mb-2 d-block">
+          {% endif %}
+          <h3 class="fw-bold mb-1">{{ invoice.seller_name }}</h3>
+          {% if invoice.seller_address %}<div class="small text-muted">{{ invoice.seller_address }}</div>{% endif %}
+          {% if invoice.seller_state %}<div class="small text-muted">State: {{ invoice.seller_state }}</div>{% endif %}
+          <div class="small text-muted">
+            {% if invoice.seller_phone %}{{ invoice.seller_phone }}{% endif %}
+            {% if invoice.seller_email %} &bull; {{ invoice.seller_email }}{% endif %}
+          </div>
+          {% if invoice.seller_gstin %}<div class="small fw-semibold mt-1">GSTIN: {{ invoice.seller_gstin }}</div>{% endif %}
+        </div>
+        <div class="text-md-end">
+          <div class="h2 fw-bold mb-1" style="color: {{ invoice.accent_color or '#2563EB' }};">{{ invoice.doc_type_label|upper }}</div>
+          <div class="fw-semibold">#{{ invoice.invoice_number }}</div>
+          <div class="small text-muted">Date: {{ invoice.invoice_date|date_fmt }}</div>
+          <div class="small text-muted">Due Date: {{ invoice.due_date|date_fmt }}</div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="p-3 rounded-3 bg-light h-100">
+            <div class="small text-uppercase fw-bold text-muted mb-1">Bill To</div>
+            <div class="fw-bold text-navy">{{ invoice.customer_name }}</div>
+            {% if invoice.customer_business_name %}<div class="small fw-semibold">{{ invoice.customer_business_name }}</div>{% endif %}
+            {% if invoice.customer_address %}<div class="small text-muted">{{ invoice.customer_address }}</div>{% endif %}
+            {% if invoice.customer_state %}<div class="small text-muted">State: {{ invoice.customer_state }}</div>{% endif %}
+            <div class="small text-muted">
+              {% if invoice.customer_phone %}{{ invoice.customer_phone }}{% endif %}
+              {% if invoice.customer_email %} &bull; {{ invoice.customer_email }}{% endif %}
+            </div>
+            {% if invoice.customer_gstin %}<div class="small fw-semibold mt-1">Buyer GSTIN: {{ invoice.customer_gstin }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 rounded-3 bg-light h-100">
+            <div class="small text-uppercase fw-bold text-muted mb-1">Document Summary</div>
+            <div class="small"><strong>Type:</strong> {{ invoice.doc_type_label }}</div>
+            <div class="small"><strong>Currency:</strong> {{ invoice.currency }}</div>
+            <div class="small"><strong>Status:</strong> {{ invoice.effective_status|replace('_', ' ')|title }}</div>
+            {% if invoice.is_gst_enabled %}
+              <div class="small"><strong>Place of Supply:</strong> {{ invoice.place_of_supply or invoice.customer_state or invoice.seller_state or '—' }}</div>
+              <div class="small"><strong>GST Type:</strong> {{ 'Intra-State (CGST + SGST)' if invoice.gst_supply_type == 'intra_state' else 'Inter-State (IGST)' }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive mb-4">
+        <table class="table table-bordered align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>#</th><th>Description</th>{% if invoice.is_gst_enabled %}<th>HSN/SAC</th>{% endif %}
+              <th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end">Disc %</th><th class="text-end">Tax</th><th class="text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in invoice.items %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>
+                <div class="fw-semibold">{{ item.description }}</div>
+                {% if item.product_code %}<div class="text-muted" style="font-size:0.75rem;">Code: {{ item.product_code }}</div>{% endif %}
+              </td>
+              {% if invoice.is_gst_enabled %}<td>{{ item.hsn_sac or '—' }}</td>{% endif %}
+              <td class="text-end">{{ item.quantity }}</td>
+              <td class="text-end">{{ item.unit_price|currency(invoice.currency) }}</td>
+              <td class="text-end">{{ item.discount_percent }}%</td>
+              <td class="text-end">{{ item.tax_amount|currency(invoice.currency) }} <div class="text-muted" style="font-size:0.72rem;">({{ item.tax_rate }}%)</div></td>
+              <td class="text-end fw-semibold">{{ item.line_total|currency(invoice.currency) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-7">
+          <div class="small mb-2"><strong>Amount in Words:</strong><br>{{ invoice.grand_total|amount_words(invoice.currency) }}</div>
+          {% if invoice.payment_instructions %}<div class="small text-muted mb-2"><strong>Payment Instructions:</strong><br>{{ invoice.payment_instructions }}</div>{% endif %}
+          {% if invoice.notes %}<div class="small text-muted mb-2"><strong>Notes:</strong><br>{{ invoice.notes }}</div>{% endif %}
+          {% if invoice.terms_conditions %}<div class="small text-muted"><strong>Terms &amp; Conditions:</strong><br>{{ invoice.terms_conditions }}</div>{% endif %}
+        </div>
+        <div class="col-md-5">
+          <dl class="row small mb-0">
+            <dt class="col-6 text-muted fw-normal">Subtotal</dt>
+            <dd class="col-6 text-end">{{ invoice.subtotal|currency(invoice.currency) }}</dd>
+            {% if invoice.discount_total > 0 %}
+              <dt class="col-6 text-muted fw-normal">Discount</dt>
+              <dd class="col-6 text-end text-danger">-{{ invoice.discount_total|currency(invoice.currency) }}</dd>
+            {% endif %}
+            <dt class="col-6 text-muted fw-normal">Taxable Value</dt>
+            <dd class="col-6 text-end">{{ invoice.taxable_value|currency(invoice.currency) }}</dd>
+            {% if invoice.is_gst_enabled %}
+              {% if invoice.gst_supply_type == 'intra_state' %}
+                <dt class="col-6 text-muted fw-normal">CGST</dt><dd class="col-6 text-end">{{ invoice.cgst_total|currency(invoice.currency) }}</dd>
+                <dt class="col-6 text-muted fw-normal">SGST</dt><dd class="col-6 text-end">{{ invoice.sgst_total|currency(invoice.currency) }}</dd>
+              {% else %}
+                <dt class="col-6 text-muted fw-normal">IGST</dt><dd class="col-6 text-end">{{ invoice.igst_total|currency(invoice.currency) }}</dd>
+              {% endif %}
+            {% else %}
+              <dt class="col-6 text-muted fw-normal">Tax</dt><dd class="col-6 text-end">{{ invoice.tax_total|currency(invoice.currency) }}</dd>
+            {% endif %}
+            <dt class="col-6 fw-bold border-top pt-2">Grand Total</dt>
+            <dd class="col-6 text-end fw-bold border-top pt-2 text-navy">{{ invoice.grand_total|currency(invoice.currency) }}</dd>
+            <dt class="col-6 text-muted fw-normal">Amount Paid</dt>
+            <dd class="col-6 text-end text-success">{{ invoice.amount_paid|currency(invoice.currency) }}</dd>
+            <dt class="col-6 fw-bold">Balance Due</dt>
+            <dd class="col-6 text-end fw-bold text-danger">{{ invoice.balance_due|currency(invoice.currency) }}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img" style="height: 30px;">
+        </div>
+        <div class="small text-muted">DEEP INVOICE &bull; Powered by {{ tech_company }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column Controls -->
+  <div class="col-lg-4 no-print">
+    {% if invoice.is_gst_enabled and not invoice.is_tax_verified and invoice.status != 'cancelled' %}
+    <div class="saas-card p-4 mb-4 border-warning">
+      <h6 class="fw-bold text-navy mb-2"><i class="bi bi-shield-check text-warning me-1"></i> Verify GST Details</h6>
+      <p class="small text-muted mb-3">Confirm HSN/SAC codes, GSTINs, and tax rates for this document.</p>
+      <form action="{{ url_for('invoices.update_status', invoice_id=invoice.id) }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="verify_tax">
+        <button type="submit" class="btn btn-warning btn-sm w-100 fw-semibold">Mark Tax Details Verified</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if invoice.status != 'cancelled' and invoice.balance_due > 0 and invoice.document_type != 'credit_note' %}
+    <div class="saas-card p-4 mb-4">
+      <h5 class="fw-bold text-navy mb-3">Record Payment</h5>
+      <form action="{{ url_for('payments.record_payment') }}" method="post" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="invoice_id" value="{{ invoice.id }}">
+        <div class="mb-2">
+          <label for="payAmount" class="form-label small fw-semibold">Amount (Max: {{ invoice.balance_due|currency(invoice.currency) }})</label>
+          <input id="payAmount" name="amount" type="number" step="0.01" min="0.01" max="{{ invoice.balance_due }}" class="form-control form-control-sm" required value="{{ invoice.balance_due }}">
+        </div>
+        <div class="mb-2">
+          <label for="payDate" class="form-label small fw-semibold">Payment Date</label>
+          <input id="payDate" name="payment_date" type="date" class="form-control form-control-sm" required value="{{ today_iso }}">
+        </div>
+        <div class="mb-2">
+          <label for="payMethod" class="form-label small fw-semibold">Method</label>
+          <select id="payMethod" name="method" class="form-select form-select-sm">
+            <option value="Bank Transfer">Bank Transfer</option><option value="UPI">UPI</option>
+            <option value="Cash">Cash</option><option value="Cheque">Cheque</option>
+            <option value="Card (Offline/POS)">Card (Offline/POS)</option><option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="payRef" class="form-label small fw-semibold">Transaction Reference</label>
+          <input id="payRef" name="reference" type="text" class="form-control form-control-sm" placeholder="UTR / Cheque # / Receipt ID">
+        </div>
+        <button type="submit" class="btn btn-electric btn-sm w-100 py-2">Record Payment</button>
+      </form>
+      <form action="{{ url_for('invoices.update_status', invoice_id=invoice.id) }}" method="post" class="mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="mark_paid">
+        <button type="submit" class="btn btn-outline-success btn-sm w-100">Quick Mark as Fully Paid</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Email Actions -->
+    <div class="saas-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-2"><i class="bi bi-qr-code text-primary me-1"></i> Invoice Payment Reference QR</h6>
+      <div class="d-flex align-items-center gap-3">
+        <img src="{{ url_for('scanner.invoice_payment_qr', invoice_id=invoice.id, ext='png') }}" alt="Payment Reference QR" width="84" height="84" class="border rounded bg-white p-1">
+        <div class="small">
+          <div class="text-muted mb-2">Encodes invoice #, balance due &amp; payee reference.</div>
+          <a href="{{ url_for('scanner.invoice_payment_qr', invoice_id=invoice.id, ext='png', download=1) }}" class="btn btn-outline-primary btn-sm">PNG</a>
+          <a href="{{ url_for('scanner.invoice_payment_qr', invoice_id=invoice.id, ext='svg', download=1) }}" class="btn btn-outline-secondary btn-sm">SVG</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Send to Customer (Mail, WhatsApp, Messages & Portal) -->
+    <div class="saas-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-2"><i class="bi bi-send-check text-primary me-1"></i> Send to Customer</h6>
+      <form action="{{ url_for('invoices.send_all_channels', invoice_id=invoice.id) }}" method="post" class="mb-3 pb-3 border-bottom">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <input type="email" name="to_email" class="form-control form-control-sm" value="{{ invoice.customer_email or '' }}" placeholder="customer@email.com">
+        </div>
+        <div class="d-flex flex-wrap gap-3 small mb-2">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chMail" name="channel_email" value="1" checked>
+            <label class="form-check-label" for="chMail">Mail</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chWa" name="channel_whatsapp" value="1" checked>
+            <label class="form-check-label" for="chWa">WhatsApp</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chSms" name="channel_sms" value="1" checked>
+            <label class="form-check-label" for="chSms">Messages</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="chPortal" name="include_portal" value="1" checked>
+            <label class="form-check-label" for="chPortal">Portal Link</label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-electric btn-sm w-100">
+          <i class="bi bi-send-fill me-1"></i> Send / Prepare Selected
+        </button>
+      </form>
+
+      <div class="d-grid gap-1 mb-2">
+        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
+          <i class="bi bi-whatsapp me-1"></i> Send via WhatsApp{% if invoice.customer_phone %} ({{ invoice.customer_phone }}){% endif %}
+        </a>
+        <a href="{{ sms_url }}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-chat-dots me-1"></i> Send via Mobile Messages (SMS)
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm copy-share-msg-btn">
+          <i class="bi bi-clipboard me-1"></i> Copy Invoice Summary
+        </button>
+      </div>
+
+      <form action="{{ url_for('invoices.email_invoice', invoice_id=invoice.id) }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="to_email" value="{{ invoice.customer_email or '' }}">
+        <div class="d-grid gap-1">
+          <button type="submit" name="kind" value="reminder" class="btn btn-outline-secondary btn-sm">Send Payment Reminder (Mail)</button>
+          <button type="submit" name="kind" value="overdue" class="btn btn-outline-danger btn-sm">Send Overdue Notice (Mail)</button>
+        </div>
+      </form>
+      <textarea id="invoiceShareText" class="d-none" readonly>{{ share_message }}</textarea>
+    </div>
+
+    {% if invoice.is_issued_immutable and invoice.document_type == 'invoice' %}
+    <div class="saas-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-2">Correction Documents</h6>
+      <p class="small text-muted mb-2">Issued invoices are audit-locked. Use Credit or Debit Notes for adjustments:</p>
+      <div class="d-flex gap-2">
+        <form action="{{ url_for('invoices.create_correction_note', invoice_id=invoice.id, note_type='credit_note') }}" method="post" class="flex-grow-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-warning btn-sm w-100">Credit Note</button>
+        </form>
+        <form action="{{ url_for('invoices.create_correction_note', invoice_id=invoice.id, note_type='debit_note') }}" method="post" class="flex-grow-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-info btn-sm w-100">Debit Note</button>
+        </form>
+      </div>
+      {% if child_notes %}
+        <div class="mt-2 small">
+          <strong>Linked Notes:</strong>
+          {% for cn in child_notes %}
+            <a href="{{ url_for('invoices.detail_invoice', invoice_id=cn.id) }}" class="d-block">{{ cn.invoice_number }} ({{ cn.doc_type_label }})</a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Payment History -->
+    <div class="saas-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-3">Payment History</h6>
+      {% if invoice.payments %}
+        <div class="d-grid gap-2">
+          {% for pm in invoice.payments %}
+          <div class="p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center small">
+            <div>
+              <div class="fw-semibold text-navy">{{ pm.amount|currency(invoice.currency) }} &bull; {{ pm.method }}</div>
+              <div class="text-muted">{{ pm.payment_date|date_fmt }}{% if pm.reference %} &bull; Ref: {{ pm.reference }}{% endif %}</div>
+            </div>
+            <form action="{{ url_for('payments.delete_payment', payment_id=pm.id) }}" method="post" data-confirm="Remove this payment entry?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Remove payment"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No manual payments recorded yet.</p>
+      {% endif %}
+    </div>
+
+    <!-- Activity History -->
+    <div class="saas-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-3">Invoice Activity History</h6>
+      {% if activity_logs %}
+        <ul class="list-unstyled small d-grid gap-2 mb-0">
+          {% for log in activity_logs %}
+          <li class="border-start border-2 border-primary ps-2">
+            <div class="fw-semibold text-navy">{{ log.summary }}</div>
+            <div class="text-muted" style="font-size: 0.74rem;">{{ log.created_at|date_fmt }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small text-muted mb-0">No activity recorded yet.</p>
+      {% endif %}
+    </div>
+
+    {% if invoice.status != 'cancelled' and invoice.amount_paid == 0 %}
+    <form action="{{ url_for('invoices.update_status', invoice_id=invoice.id) }}" method="post" data-confirm="Cancel {{ invoice.invoice_number }}? Stock deducted by this invoice will be restored.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="cancel">
+      <button type="submit" class="btn btn-outline-danger btn-sm w-100 rounded-3">Cancel Invoice</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const txtEl = document.getElementById('invoiceShareText');
+  const shareText = txtEl ? txtEl.value : '';
+  document.querySelectorAll('.copy-share-msg-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!shareText || !navigator.clipboard) return;
+      try {
+        await navigator.clipboard.writeText(shareText);
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check2 me-1"></i> Copied!';
+        setTimeout(() => { btn.innerHTML = orig; }, 1600);
+      } catch (_) {}
+    });
+  });
+  const nativeBtn = document.getElementById('nativeShareInvBtn');
+  if (nativeBtn && navigator.share && shareText) {
+    nativeBtn.classList.remove('d-none');
+    nativeBtn.addEventListener('click', () => {
+      navigator.share({ title: '{{ invoice.doc_type_label }} {{ invoice.invoice_number }}', text: shareText }).catch(() => {});
+    });
+  }
+});
+</script>
+{% endblock %}

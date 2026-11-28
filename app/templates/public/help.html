@@ -1,0 +1,33 @@
+{% extends "base_public.html" %}
+{% block title %}Help Documentation &amp; User Guide | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">DOCUMENTATION</span>
+    <h1 class="fw-bold">DEEP INVOICE User Guide</h1>
+    <p class="lead text-light opacity-75 mb-0">Step-by-step instructions for getting started, GST billing, quotations, expenses, inventory, and portals.</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4">
+      {% set guides = [
+        ('1. Quick Onboarding (7 Steps)', 'Register an account, complete your business address and state, upload your logo under Business Settings, configure invoice numbering and tax defaults, add a customer, create your first invoice, and download or share the A4 PDF.'),
+        ('2. India GST vs Non-GST Invoices', 'Toggle India GST on any invoice or enable it by default in Business Settings. Enter your Business State & GSTIN and your customer State/Place of Supply. Matching states apply CGST + SGST; different states apply IGST. Invoices show a Draft/Unverified banner until you check the tax verification box.'),
+        ('3. Issued Invoice Immutability & Notes', 'Once an invoice is finalized, line items cannot be silently edited. To adjust amounts or issue refunds, use Credit Note or Debit Note from the Invoice Detail page.'),
+        ('4. Quotations & Customer Portal', 'Create quotations with an expiry date, download as PDF, or share via WhatsApp. Generate an expiring Customer Portal link on any Customer Detail page so clients can view invoices and accept/reject quotations securely.'),
+        ('5. Expenses & Inventory', 'Record expenses with PNG/JPG/PDF receipts and analyze monthly Income vs Expense. Enable Track Inventory on physical products to auto-deduct stock when invoices are issued and restore stock when cancelled.'),
+        ('6. Backups & Exports', 'Export invoices, customers, expenses, and all 10 report views as CSV or A4 landscape PDF. Download a full JSON business backup anytime from Business Settings.')
+      ] %}
+      {% for title, text in guides %}
+      <div class="col-md-6">
+        <div class="saas-card p-4 h-100">
+          <h5 class="fw-bold text-navy mb-2">{{ title }}</h5>
+          <p class="small text-muted mb-0">{{ text }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

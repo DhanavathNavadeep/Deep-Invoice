@@ -1,0 +1,62 @@
+{% extends "base_public.html" %}
+{% block title %}Features &amp; Plan Comparison | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">CAPABILITIES</span>
+    <h1 class="fw-bold">Explore DEEP INVOICE Features</h1>
+    <p class="lead text-light opacity-75 mb-0">{{ app_tagline }}</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4 mb-5">
+      {% set sections = [
+        ('Invoice & Note Management', 'bi-receipt', ['Standard, Proforma, Credit Note & Debit Note', 'Recurring weekly/monthly/quarterly/yearly schedules', 'Immutable issued invoices with audit history', 'Custom invoice numbers, prefixes & accent colors', 'WhatsApp share, email notifications & print view']),
+        ('India GST Support', 'bi-percent', ['Toggle GST vs Non-GST per document', 'Seller & Buyer GSTIN format validation', 'Place of Supply auto-selects CGST+SGST or IGST', 'HSN/SAC item codes & taxable value breakdown', 'Draft warning until business owner verifies taxes']),
+        ('Quotations & Customer Portal', 'bi-file-earmark-check', ['Create quotations with expiry dates & PDF export', '1-click conversion from accepted quote to invoice', 'Expiring, revocable customer portal links', 'No predictable URLs for customer invoices', 'Customer portal accept/reject quotation actions']),
+        ('Expenses & Inventory', 'bi-boxes', ['Expense tracking with receipt uploads (PNG/JPG/PDF)', 'Income vs Expense & category analytics charts', 'Product SKU, purchase vs selling price & stock alerts', 'Auto stock deduction on invoice issue & restore on cancel', 'Complete stock movement ledger']),
+        ('Payments & Notifications', 'bi-bell', ['Manual payment recording with duplicate guard', 'Partial & full payment status updates', 'HMAC-SHA256 verified webhook endpoint ready', 'In-app due soon, overdue & low-stock alerts', 'Configurable user notification preferences']),
+        ('Reports, Exports & Security', 'bi-shield-check', ['10 report tabs + CSV & landscape PDF export', 'Customer, Invoice & Expense CSV exports', 'CSRF, SQLi/XSS defense, rate limiting & HTTPS enforcement', 'Strict per-business data isolation & backups', 'SQLite dev & PostgreSQL production ready'])
+      ] %}
+      {% for title, icon, bullets in sections %}
+      <div class="col-md-6 col-lg-4">
+        <div class="saas-card p-4 h-100">
+          <div class="stat-icon bg-primary bg-opacity-10 text-primary mb-3"><i class="bi {{ icon }}"></i></div>
+          <h5 class="fw-bold text-navy mb-3">{{ title }}</h5>
+          <ul class="list-unstyled small text-muted d-grid gap-2 mb-0">
+            {% for b in bullets %}
+              <li><i class="bi bi-check2-circle text-primary me-2"></i>{{ b }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Feature Comparison Table -->
+    <div class="saas-card overflow-hidden">
+      <div class="p-4 border-bottom">
+        <h3 class="fw-bold text-navy mb-1">Plan Feature Comparison</h3>
+        <p class="small text-muted mb-0">Compare Free, Pro, and Business capabilities (all unlocked in Demo Mode during evaluation).</p>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead>
+            <tr><th>Capability</th><th class="text-center">FREE</th><th class="text-center">PRO</th><th class="text-center">BUSINESS</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Basic Invoice Creation &amp; Customers</td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td></tr>
+            <tr><td>A4 PDF Downloads (Standard &amp; All 5 Templates)</td><td class="text-center">Standard</td><td class="text-center text-success">All 5 + Custom Color</td><td class="text-center text-success">All 5 + Custom Color</td></tr>
+            <tr><td>Expense Management &amp; Receipt Uploads</td><td class="text-center text-muted">—</td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td></tr>
+            <tr><td>Advanced Reports &amp; CSV/PDF Exports</td><td class="text-center text-muted">—</td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td></tr>
+            <tr><td>Multiple Business Profiles</td><td class="text-center">1 Profile</td><td class="text-center">1 Profile</td><td class="text-center text-success">Multiple</td></tr>
+            <tr><td>Inventory &amp; Stock Movement Tracking</td><td class="text-center text-muted">—</td><td class="text-center text-muted">—</td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td></tr>
+            <tr><td>Advanced Analytics &amp; Priority Support</td><td class="text-center text-muted">—</td><td class="text-center text-muted">—</td><td class="text-center text-success"><i class="bi bi-check-lg"></i></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base_app.html" %}
+{% block title %}Customers | DEEP INVOICE{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block page_subtitle %}Manage your client directory, GSTIN details, portal access, and CSV export{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-3 mb-3">
+      <form method="get" class="row g-2 align-items-center">
+        <div class="col-7 col-md-8">
+          <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search by name, business, email, phone, GSTIN...">
+        </div>
+        <div class="col-5 col-md-4 d-flex gap-2">
+          <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Search</button>
+          <a href="{{ url_for('customers.export_csv') }}" class="btn btn-outline-success btn-sm" title="Export Customers CSV"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      {% if customers %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr><th>Customer</th><th>Contact</th><th>State / GSTIN</th><th class="text-end">Outstanding</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for c in customers %}
+            {% set bal = balances.get(c.id, 0) %}
+            <tr>
+              <td>
+                <a href="{{ url_for('customers.detail_customer', customer_id=c.id) }}" class="fw-bold text-navy text-decoration-none">{{ c.name }}</a>
+                {% if c.business_name %}<div class="small text-muted">{{ c.business_name }}</div>{% endif %}
+              </td>
+              <td class="small">
+                {% if c.phone %}<div>{{ c.phone }}</div>{% endif %}
+                {% if c.email %}<div class="text-muted">{{ c.email }}</div>{% endif %}
+              </td>
+              <td class="small">
+                <div>{{ c.state or '—' }}</div>
+                {% if c.gstin %}<span class="badge bg-light text-dark border">{{ c.gstin }}</span>{% endif %}
+              </td>
+              <td class="text-end fw-semibold {% if bal > 0 %}text-danger{% else %}text-success{% endif %}">{{ bal|currency(biz.currency) }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('invoices.create_invoice', customer_id=c.id) }}" class="btn btn-sm btn-outline-primary" title="Create Invoice"><i class="bi bi-plus-circle"></i></a>
+                <a href="{{ url_for('customers.detail_customer', customer_id=c.id) }}" class="btn btn-sm btn-outline-secondary" title="History &amp; Portal"><i class="bi bi-eye"></i></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+        <h6 class="fw-bold text-navy">No Customers Found</h6>
+        <p class="small mb-0">Add your first customer using the form on the right.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4" id="addCustomer">
+    <div class="saas-card p-4">
+      <h5 class="fw-bold text-navy mb-3">Add New Customer</h5>
+      <form action="{{ url_for('customers.create_customer') }}" method="post" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label for="custName" class="form-label small fw-semibold">Customer Name <span class="text-danger">*</span></label>
+          <input id="custName" name="name" type="text" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label for="custBiz" class="form-label small fw-semibold">Business Name</label>
+          <input id="custBiz" name="business_name" type="text" class="form-control form-control-sm">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label for="custPhone" class="form-label small fw-semibold">Phone</label><input id="custPhone" name="phone" type="text" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="custEmail" class="form-label small fw-semibold">Email</label><input id="custEmail" name="email" type="email" class="form-control form-control-sm"></div>
+        </div>
+        <div class="mb-2">
+          <label for="custAddr" class="form-label small fw-semibold">Billing Address</label>
+          <textarea id="custAddr" name="billing_address" rows="2" class="form-control form-control-sm"></textarea>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label for="custState" class="form-label small fw-semibold">State</label>
+            <select id="custState" name="state" class="form-select form-select-sm"><option value="">-- Select --</option>{% for st in states %}<option value="{{ st }}">{{ st }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-6"><label for="custGstin" class="form-label small fw-semibold">GSTIN (Optional)</label><input id="custGstin" name="gstin" type="text" class="form-control form-control-sm text-uppercase" maxlength="15"></div>
+        </div>
+        <div class="mb-3"><label for="custNotes" class="form-label small fw-semibold">Notes</label><textarea id="custNotes" name="notes" rows="2" class="form-control form-control-sm"></textarea></div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Add Customer</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

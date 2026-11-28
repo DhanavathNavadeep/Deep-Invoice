@@ -1,0 +1,296 @@
+{% extends "base_public.html" %}
+{% block title %}DEEP INVOICE — Smart Invoicing Made Simple | DEEP TECHNOLOGIES{% endblock %}
+{% block content %}
+
+<!-- Hero Section -->
+<section class="hero-section py-5 py-lg-6">
+  <div class="container py-lg-4">
+    <!-- Animated Brand Intro Stage + Next Button -->
+    <div id="logoWelcomeStage" class="logo-stage-card p-4 p-lg-5 mb-5 text-center mx-auto" style="max-width: 780px;">
+      <div class="logo-anim-frame mx-auto mb-3">
+        <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}"
+             alt="DEEP INVOICE — Create Invoices. Manage Payments. Grow Business."
+             class="brand-logo-img mx-auto"
+             style="height: 112px;">
+      </div>
+      <div class="logo-progress-bar mx-auto mb-3" style="max-width: 340px;">
+        <div class="logo-progress-fill"></div>
+      </div>
+      <div class="small text-info fw-semibold mb-3">
+        {{ app_tagline }} &bull; Powered by {{ tech_company }}
+      </div>
+      <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+        <a id="logoWelcomeNextBtn"
+           href="{{ url_for('dashboard.index') if current_user.is_authenticated else url_for('auth.login') }}"
+           class="btn btn-electric btn-lg px-4 py-2">
+          Next <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light px-3 py-2 rounded-3">
+          Create Free Account
+        </a>
+        <button type="button" id="replayLogoAnimBtn" class="btn btn-link btn-sm text-info text-decoration-none">
+          <i class="bi bi-arrow-clockwise me-1"></i> Replay Animation
+        </button>
+      </div>
+    </div>
+
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="badge rounded-pill bg-primary bg-opacity-25 text-info border border-info border-opacity-25 px-3 py-2 mb-3">
+          <i class="bi bi-lightning-charge-fill me-1"></i> DEEP INVOICE &bull; Powered by {{ tech_company }}
+        </span>
+        <h1 class="display-4 fw-extrabold mb-3" style="font-weight: 800; letter-spacing: -0.02em;">
+          Smart Invoicing Made Simple.
+        </h1>
+        <p class="lead text-light opacity-75 mb-4">
+          Create professional invoices, manage customers, track payments and simplify your business billing with DEEP INVOICE.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-electric btn-lg px-4 py-3">
+            Get Started Free <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <a href="{{ url_for('public.features') }}" class="btn btn-outline-light btn-lg px-4 py-3 rounded-3">
+            Explore Features
+          </a>
+        </div>
+        <div class="d-flex flex-wrap gap-4 small text-info opacity-90">
+          <span><i class="bi bi-check-circle-fill me-1"></i> 5 A4 PDF Templates</span>
+          <span><i class="bi bi-check-circle-fill me-1"></i> India GST Ready (CGST/SGST/IGST)</span>
+          <span><i class="bi bi-check-circle-fill me-1"></i> Quotations, Expenses &amp; Inventory</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-mockup p-4">
+          <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+            <div class="d-flex align-items-center gap-2">
+              <img src="{{ url_for('static', filename='assets/logo/deep-invoice-icon.png') }}" class="brand-icon-img" alt="DEEP INVOICE">
+              <div>
+                <div class="fw-bold text-navy">Sample Invoice Layout</div>
+                <div class="small text-muted">GST &amp; Non-GST &bull; INR (₹) / USD / EUR / GBP</div>
+              </div>
+            </div>
+            <span class="badge-status status-paid">PAID</span>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted">Taxable + GST</div>
+                <div class="h5 fw-bold text-navy mb-0">Auto-Calculated</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-primary bg-opacity-10">
+                <div class="small text-primary">Customer Portal</div>
+                <div class="h5 fw-bold text-primary mb-0">Expiring Token</div>
+              </div>
+            </div>
+          </div>
+          <div class="small text-muted d-flex flex-column gap-1">
+            <span><i class="bi bi-check2 text-success me-1"></i> Immutable issued invoices with Credit &amp; Debit Notes</span>
+            <span><i class="bi bi-check2 text-success me-1"></i> Recurring schedules, WhatsApp share &amp; ReportLab A4 PDF</span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top small text-muted">
+            <span><i class="bi bi-shield-check text-primary me-1"></i> Role-isolated workspaces</span>
+            <span class="fw-semibold text-navy">DEEP INVOICE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Key Features -->
+<section class="py-5 bg-white">
+  <div class="container py-4">
+    <div class="text-center mx-auto mb-5" style="max-width: 680px;">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">PRODUCT OVERVIEW</span>
+      <h2 class="fw-bold text-navy">Complete Billing, Finance &amp; Inventory Suite</h2>
+      <p class="text-muted mb-0">{{ app_tagline }}</p>
+    </div>
+    <div class="row g-4">
+      {% set key_feats = [
+        ('bi-receipt-cutoff', 'Invoices, Proforma & Notes', 'Create standard, proforma, recurring invoices, credit notes, and debit notes with immutable audit trails.'),
+        ('bi-percent', 'Configurable India GST', 'Intra-state CGST+SGST & inter-state IGST splits from Place of Supply, HSN/SAC codes, and draft verification.'),
+        ('bi-file-earmark-pdf', '5 A4 PDF Templates', 'Classic, Modern, Minimal, Corporate, and GST Invoice PDFs with your own uploaded logo and custom colors.'),
+        ('bi-file-earmark-check', 'Quotations & Customer Portal', 'Send expiring proposals, share via WhatsApp, let clients accept online, and convert into invoices in 1 click.'),
+        ('bi-wallet2', 'Expenses & Inventory', 'Track business expenses with receipt uploads alongside automatic product stock deduction and low-stock alerts.'),
+        ('bi-graph-up-arrow', 'Reports, CSV & PDF Exports', 'Daily, weekly, monthly, annual sales, income vs expense, and GST summaries exportable to CSV and PDF.')
+      ] %}
+      {% for icon, title, desc in key_feats %}
+      <div class="col-md-6 col-lg-4">
+        <div class="saas-card saas-card-hover p-4 h-100">
+          <div class="stat-icon bg-primary bg-opacity-10 text-primary mb-3"><i class="bi {{ icon }}"></i></div>
+          <h5 class="fw-bold text-navy">{{ title }}</h5>
+          <p class="text-muted small mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Built For Target Segments -->
+<section class="py-5">
+  <div class="container py-4">
+    <div class="text-center mb-4">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">WHO IT IS FOR</span>
+      <h2 class="fw-bold text-navy">Designed for Growing Teams &amp; Independent Businesses</h2>
+    </div>
+    <div class="row g-3 text-center">
+      {% for seg_icon, seg_name in [
+        ('bi-laptop', 'Freelancers'),
+        ('bi-shop', 'Small Businesses'),
+        ('bi-palette', 'Digital Agencies'),
+        ('bi-briefcase', 'Consultants'),
+        ('bi-bag-check', 'Retailers'),
+        ('bi-mortarboard', 'Educational Institutions'),
+        ('bi-tools', 'Service Providers')
+      ] %}
+      <div class="col-6 col-md-4 col-lg">
+        <div class="saas-card p-3 h-100">
+          <i class="bi {{ seg_icon }} fs-3 text-primary d-block mb-2"></i>
+          <div class="small fw-bold text-navy">{{ seg_name }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section class="py-5 bg-white">
+  <div class="container py-4">
+    <div class="text-center mb-5">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">HOW IT WORKS</span>
+      <h2 class="fw-bold text-navy">Simple 7-Step Onboarding to Paid Invoices</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="saas-card p-4 h-100 text-center">
+          <div class="rounded-circle bg-navy text-white d-inline-flex align-items-center justify-content-center fw-bold mb-3" style="width:48px;height:48px;">1</div>
+          <h5 class="fw-bold text-navy">Register &amp; Brand Your Business</h5>
+          <p class="text-muted small mb-0">Create your account, add business info &amp; GSTIN, upload your logo, and set invoice numbering &amp; tax defaults.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="saas-card p-4 h-100 text-center">
+          <div class="rounded-circle text-white d-inline-flex align-items-center justify-content-center fw-bold mb-3" style="width:48px;height:48px;background:#087FE5;">2</div>
+          <h5 class="fw-bold text-navy">Add Customers &amp; Create Invoices</h5>
+          <p class="text-muted small mb-0">Add customers and catalog items (with optional inventory tracking) and generate quotes or GST/Non-GST invoices.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="saas-card p-4 h-100 text-center">
+          <div class="rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center fw-bold mb-3" style="width:48px;height:48px;">3</div>
+          <h5 class="fw-bold text-navy">Share, Collect &amp; Analyze</h5>
+          <p class="text-muted small mb-0">Download A4 PDFs, share via WhatsApp or Customer Portal, record partial/full payments, and export reports.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Invoice Templates -->
+<section class="py-5">
+  <div class="container py-4">
+    <div class="text-center mb-5">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">PDF TEMPLATES</span>
+      <h2 class="fw-bold text-navy">5 Ready-to-Print A4 Invoice Templates</h2>
+      <p class="text-muted">Switch templates and custom brand accent colors per invoice anytime.</p>
+    </div>
+    <div class="row g-3 justify-content-center">
+      {% for name, desc in [
+        ('Classic', 'Traditional formal borders & serif styling for established businesses.'),
+        ('Modern', 'Navy & electric blue accents with clean visual hierarchy.'),
+        ('Minimal', 'Ultra-clean whitespace-focused layout for agencies and creatives.'),
+        ('Corporate', 'Bold dark navy executive header band for B2B contracts.'),
+        ('GST Invoice', 'Indian Tax Invoice layout with HSN/SAC, CGST, SGST, IGST & amount in words.')
+      ] %}
+      <div class="col-md-6 col-lg">
+        <div class="saas-card p-3 h-100 text-center">
+          <div class="rounded-3 bg-light border p-3 mb-3"><i class="bi bi-file-earmark-text fs-1 text-primary"></i></div>
+          <h6 class="fw-bold text-navy">{{ name }}</h6>
+          <p class="small text-muted mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Dynamic INR Pricing -->
+<section class="py-5 bg-white">
+  <div class="container py-4">
+    <div class="text-center mb-5">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">PRICING IN INR</span>
+      <h2 class="fw-bold text-navy">Transparent Plans That Grow With Your Business</h2>
+      <p class="text-muted small">{% if platform_settings and platform_settings.demo_mode %}Demo Mode is active — evaluate all features freely before selecting a plan.{% else %}Choose the plan that fits your billing volume.{% endif %}</p>
+    </div>
+    <div class="row g-4">
+      {% for pl in plans %}
+      <div class="col-lg-4">
+        <div class="saas-card p-4 h-100 d-flex flex-column {% if pl.is_featured %}border-primary border-2{% endif %}">
+          <div class="d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold {% if pl.is_featured %}text-primary{% else %}text-navy{% endif %} mb-0">{{ pl.name|upper }}</h5>
+            {% if pl.is_featured %}<span class="badge bg-primary rounded-pill">Popular</span>{% endif %}
+          </div>
+          <div class="h2 fw-bold text-navy my-2">₹{{ "%.0f"|format(pl.monthly_price_inr) }} <span class="fs-6 fw-normal text-muted">/ month</span></div>
+          <p class="small text-muted">{{ pl.tagline }}</p>
+          <ul class="list-unstyled small d-grid gap-2 mb-4 flex-grow-1">
+            {% for feat in pl.features_list %}
+              <li><i class="bi bi-check2 text-success me-2"></i>{{ feat }}</li>
+            {% endfor %}
+          </ul>
+          <a href="{{ url_for('auth.register') }}" class="btn {% if pl.is_featured %}btn-electric{% else %}btn-outline-primary rounded-3{% endif %}">
+            {{ 'Start Free' if pl.monthly_price_inr == 0 else 'Try in Demo Mode' }}
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="py-5">
+  <div class="container py-4" style="max-width: 860px;">
+    <div class="text-center mb-4">
+      <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill mb-2">FAQ</span>
+      <h2 class="fw-bold text-navy">Frequently Asked Questions</h2>
+    </div>
+    <div class="accordion" id="faqAccordion">
+      {% set faqs = [
+        ('Can I use DEEP INVOICE for both GST and Non-GST billing?', 'Yes! Each invoice lets you toggle India GST support on or off, configure custom tax rates, and automatically compute CGST+SGST or IGST based on Place of Supply.'),
+        ('Are issued invoices protected from silent modification?', 'Yes. Once an invoice is issued, line items and amounts cannot be silently edited. Use Credit Notes or Debit Notes to record adjustments with full audit history.'),
+        ('How does the Customer Portal work?', 'Business owners generate an expiring, revocable secure token link per customer. Customers can view their issued invoices, download PDFs, and accept or decline quotations without needing predictable URLs.'),
+        ('Does DEEP INVOICE process online card or UPI payments?', 'Manual offline/external payments (Cash, Bank Transfer, UPI, Cheque) are recorded accurately in your ledger. Live online webhooks require explicit HMAC secret configuration by your deployment administrator.')
+      ] %}
+      {% for q, a in faqs %}
+      <div class="accordion-item saas-card mb-3 border">
+        <h2 class="accordion-header">
+          <button class="accordion-button {% if not loop.first %}collapsed{% endif %} fw-semibold text-navy" type="button" data-bs-toggle="collapse" data-bs-target="#faq{{ loop.index }}">{{ q }}</button>
+        </h2>
+        <div id="faq{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" data-bs-parent="#faqAccordion">
+          <div class="accordion-body text-muted small">{{ a }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Support & Contact CTA -->
+<section class="py-5 bg-navy text-white">
+  <div class="container py-3 text-center">
+    <h2 class="fw-bold mb-2">Questions, Feedback, or Custom Business Needs?</h2>
+    <p class="text-light opacity-75 mb-4">Explore our documentation or submit a tracked support ticket to {{ tech_company }}.</p>
+    <div class="d-flex justify-content-center gap-3 flex-wrap">
+      <a href="{{ url_for('public.support') }}" class="btn btn-electric px-4 py-2">Customer Support</a>
+      <a href="{{ url_for('public.help_docs') }}" class="btn btn-outline-light px-4 py-2 rounded-3">Help Documentation</a>
+      <a href="{{ url_for('public.contact') }}" class="btn btn-outline-light px-4 py-2 rounded-3">Contact Information</a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base_public.html" %}
+{% block title %}About | DEEP INVOICE by DEEP TECHNOLOGIES{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">ABOUT US</span>
+    <h1 class="fw-bold">Built by {{ tech_company }}</h1>
+    <p class="lead text-light opacity-75 mb-0">A {{ parent_company }} product crafted for modern small businesses, shops, freelancers, and agencies.</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4 align-items-stretch">
+      <div class="col-lg-7">
+        <div class="saas-card p-4 h-100">
+          <div class="mb-4 p-3 rounded-3 bg-light border d-inline-block">
+            <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE Official Logo" class="brand-logo-img" style="height: 82px;">
+          </div>
+          <h3 class="fw-bold text-navy mb-3">Our Mission</h3>
+          <p class="text-muted"><strong>DEEP INVOICE</strong> was engineered by <strong>{{ tech_company }}</strong> under <strong>{{ parent_company }}</strong> with a clear mission: give freelancers, retail shops, agencies, and independent service providers clean, dependable financial and invoicing software without bloated complexity.</p>
+          <p class="text-muted mb-0">From accurate Decimal invoice calculations, India GST splits, quotations, expense tracking, and inventory management to multi-template A4 PDFs and secure customer portals, every workflow is engineered for clarity and speed.</p>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="saas-card p-4 h-100 bg-light">
+          <h5 class="fw-bold text-navy mb-3">Official Brand Identity</h5>
+          <ul class="list-unstyled small d-grid gap-2 mb-4">
+            <li><strong>Product Name:</strong> DEEP INVOICE</li>
+            <li><strong>Technology Company:</strong> {{ tech_company }}</li>
+            <li><strong>Parent Group:</strong> {{ parent_company }}</li>
+            <li><strong>Tagline:</strong> {{ app_tagline }}</li>
+            <li><strong>Default Currency:</strong> INR (₹) + USD, EUR, GBP</li>
+            <li><strong>Architecture:</strong> Python Flask, SQLite / PostgreSQL, ReportLab PDF</li>
+          </ul>
+          <div class="p-3 rounded-3 bg-navy text-white text-center small">
+            <div class="fw-bold">DEEP INVOICE</div>
+            <div class="text-info">{{ app_tagline }}</div>
+            <div class="opacity-75 mt-1">Powered by {{ tech_company }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

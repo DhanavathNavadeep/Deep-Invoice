@@ -1,0 +1,50 @@
+{% extends "base_public.html" %}
+{% block title %}Pricing (INR) | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3 text-center">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">PLANS &amp; PRICING</span>
+    <h1 class="fw-bold">Simple INR Pricing for Every Stage</h1>
+    <p class="lead text-light opacity-75 mb-0">
+      {% if platform_settings and platform_settings.demo_mode %}
+        All features are currently open in <strong>Demo Mode</strong> so you can test every workflow freely.
+      {% else %}
+        Start free and upgrade as your invoicing volume grows.
+      {% endif %}
+    </p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container">
+    <div class="alert alert-info rounded-3 mb-4 d-flex align-items-center gap-2">
+      <i class="bi bi-info-circle-fill fs-5"></i>
+      <div><strong>Transparent Billing Notice:</strong> No fake payment confirmations are used. Demo Mode lets you evaluate Pro &amp; Business features safely until an authorized payment gateway is configured.</div>
+    </div>
+    <div class="row g-4">
+      {% for pl in plans %}
+      <div class="col-lg-4">
+        <div class="saas-card p-4 h-100 d-flex flex-column {% if pl.is_featured %}border-primary border-2{% endif %}">
+          <div class="d-flex justify-content-between align-items-center">
+            <h4 class="fw-bold {% if pl.is_featured %}text-primary{% else %}text-navy{% endif %} mb-0">{{ pl.name|upper }}</h4>
+            {% if pl.is_featured %}<span class="badge bg-primary">Recommended</span>{% endif %}
+          </div>
+          <div class="display-6 fw-bold text-navy my-2">₹{{ "%.0f"|format(pl.monthly_price_inr) }} <span class="fs-6 fw-normal text-muted">/mo</span></div>
+          {% if pl.annual_price_inr > 0 %}
+            <div class="small text-success fw-semibold mb-2">Or ₹{{ "%.0f"|format(pl.annual_price_inr) }} / year</div>
+          {% endif %}
+          <p class="text-muted small">{{ pl.tagline }}</p>
+          <ul class="list-unstyled small d-grid gap-2 mb-4 flex-grow-1">
+            {% for feat in pl.features_list %}
+              <li><i class="bi bi-check-lg text-success me-2"></i>{{ feat }}</li>
+            {% endfor %}
+          </ul>
+          <a href="{{ url_for('auth.register') }}" class="btn {% if pl.is_featured %}btn-electric{% else %}btn-outline-primary rounded-3{% endif %}">
+            {{ 'Get Started Free' if pl.monthly_price_inr == 0 else 'Start Free Trial / Demo' }}
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

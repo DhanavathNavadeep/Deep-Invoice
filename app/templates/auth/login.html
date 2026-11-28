@@ -1,0 +1,42 @@
+{% extends "base_public.html" %}
+{% block title %}Sign In | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 460px;">
+    <div class="saas-card p-4 p-lg-5 fade-in-up">
+      <div class="text-center mb-4">
+        <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img mx-auto mb-3" style="height: 76px;">
+        <h2 class="fw-bold text-navy mb-1">Welcome Back</h2>
+        <p class="small text-muted mb-0">Sign in to your DEEP INVOICE workspace</p>
+      </div>
+      <form method="post" data-loading="true" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="loginEmail" class="form-label fw-semibold">Email Address</label>
+          <input id="loginEmail" name="email" type="email" class="form-control" required autofocus autocomplete="username" placeholder="you@business.com">
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label for="loginPassword" class="form-label fw-semibold">Password</label>
+            <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">Forgot password?</a>
+          </div>
+          <div class="input-group">
+            <input id="loginPassword" name="password" type="password" class="form-control" required autocomplete="new-password" placeholder="Enter your password">
+            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="loginPassword" aria-label="Show password" title="Show or hide password">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="rememberMe" name="remember">
+          <label class="form-check-label small" for="rememberMe">Keep me signed in for 14 days</label>
+        </div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Sign In</button>
+      </form>
+      <div class="text-center small text-muted mt-4">
+        New to DEEP INVOICE? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a free account</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

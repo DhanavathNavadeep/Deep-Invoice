@@ -1,0 +1,18 @@
+{% extends "base_public.html" %}
+{% block title %}Privacy Policy | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container" style="max-width: 860px;">
+    <div class="saas-card p-4 p-lg-5">
+      <h1 class="fw-bold text-navy mb-2">Privacy Policy</h1>
+      <p class="text-muted small mb-4">DEEP INVOICE &bull; A DEEP GROUPS Product</p>
+      <h5 class="fw-bold text-navy">1. Data Isolation &amp; Ownership</h5>
+      <p class="text-muted small">All business profiles, customer records, product catalogs, invoices, and payment entries belong solely to the authenticated business owner. DEEP INVOICE enforces strict server-side user and business isolation on every request.</p>
+      <h5 class="fw-bold text-navy">2. Security Controls</h5>
+      <p class="text-muted small">Passwords are stored using salted cryptographic hashes. Sessions use HttpOnly cookies, CSRF tokens protect state-changing operations, and administrative access never exposes private customer invoice data.</p>
+      <h5 class="fw-bold text-navy">3. Data Portability</h5>
+      <p class="text-muted small mb-0">You may export your reports as CSV and your full business dataset as JSON directly from your workspace settings at any time.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

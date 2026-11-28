@@ -1,0 +1,327 @@
+{% extends "base_app.html" %}
+{% block title %}Dashboard | DEEP INVOICE{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}{{ biz.name }} &bull; Real-Time Financial &amp; Operations Analytics{% endblock %}
+
+{% block content %}
+<!-- 7-Step Onboarding & Guided Tour -->
+{% if not current_user.onboarding_dismissed %}
+<div class="saas-card p-4 mb-4 border-primary border-opacity-25 fade-in-up">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-bold text-navy mb-0"><i class="bi bi-compass text-primary me-1"></i> Getting Started Checklist ({{ onboarding_completed }}/7 Completed)</h6>
+      <div class="small text-muted">Follow these 7 quick steps to launch your DEEP INVOICE billing workflow.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#guidedTourModal">
+        <i class="bi bi-play-circle me-1"></i> Guided Tour
+      </button>
+      <form action="{{ url_for('dashboard.toggle_onboarding') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-light btn-sm border">Dismiss</button>
+      </form>
+    </div>
+  </div>
+  <div class="progress mb-3" style="height: 8px;">
+    <div class="progress-bar bg-primary" style="width: {{ ((onboarding_completed / 7) * 100)|round|int }}%;"></div>
+  </div>
+  <div class="row g-2 small">
+    {% for st in onboarding_steps %}
+    <div class="col-md-6 col-xl-3">
+      <a href="{{ st.url }}" class="d-flex align-items-center gap-2 p-2 rounded-3 border text-decoration-none {% if st.done %}bg-success bg-opacity-10 text-success border-success border-opacity-25{% else %}bg-light text-navy{% endif %}">
+        <i class="bi {% if st.done %}bi-check-circle-fill{% else %}bi-circle{% endif %}"></i>
+        <span><strong>{{ st.num }}.</strong> {{ st.title }}</span>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Guided Dashboard Tour Modal -->
+<div class="modal fade" id="guidedTourModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content rounded-4">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title fw-bold">DEEP INVOICE — Guided Workspace Tour</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">
+        <div class="row g-3">
+          <div class="col-md-6"><div class="p-3 rounded-3 bg-light border h-100"><strong>1. Business Settings &amp; Logo</strong><p class="text-muted mb-0 mt-1">Configure your company name, GSTIN, state, currency (INR/USD/EUR/GBP), numbering format, and upload your logo.</p></div></div>
+          <div class="col-md-6"><div class="p-3 rounded-3 bg-light border h-100"><strong>2. Customers &amp; Portal</strong><p class="text-muted mb-0 mt-1">Add clients and generate expiring Customer Portal links so customers can view invoices and accept quotations safely.</p></div></div>
+          <div class="col-md-6"><div class="p-3 rounded-3 bg-light border h-100"><strong>3. Invoices, Quotations &amp; PDFs</strong><p class="text-muted mb-0 mt-1">Create GST/Non-GST invoices, proforma bills, recurring schedules, credit/debit notes, and download 5 A4 PDF styles.</p></div></div>
+          <div class="col-md-6"><div class="p-3 rounded-3 bg-light border h-100"><strong>4. Expenses, Inventory &amp; Reports</strong><p class="text-muted mb-0 mt-1">Track expenses with receipts, manage stock levels automatically, and export CSV &amp; PDF financial reports.</p></div></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-electric btn-sm">Create Your First Invoice</a>
+        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="saas-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2 fade-in-up">
+  <div class="fw-semibold text-navy small"><i class="bi bi-lightning-charge-fill text-primary me-1"></i> Quick Actions</div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-electric btn-sm px-3"><i class="bi bi-plus-circle me-1"></i> Create Invoice</a>
+    <a href="{{ url_for('quotations.create_quotation') }}" class="btn btn-outline-primary btn-sm px-3 rounded-3"><i class="bi bi-file-earmark-check me-1"></i> New Quotation</a>
+    <a href="{{ url_for('expenses.list_expenses') }}" class="btn btn-outline-primary btn-sm px-3 rounded-3"><i class="bi bi-wallet2 me-1"></i> Add Expense</a>
+    <a href="{{ url_for('customers.list_customers') }}#addCustomer" class="btn btn-outline-secondary btn-sm px-3 rounded-3"><i class="bi bi-person-plus me-1"></i> Add Customer</a>
+    <a href="{{ url_for('inventory.index') }}" class="btn btn-outline-secondary btn-sm px-3 rounded-3"><i class="bi bi-boxes me-1"></i> Inventory</a>
+    <a href="{{ url_for('reports.index') }}" class="btn btn-outline-secondary btn-sm px-3 rounded-3"><i class="bi bi-bar-chart-line me-1"></i> Reports</a>
+  </div>
+</div>
+
+<!-- Statistics Grid -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted fw-semibold">Total Sales</div>
+          <div class="h4 fw-bold text-navy mt-1 mb-0">{{ stats.total_revenue|currency(biz.currency) }}</div>
+          <div class="small text-muted mt-1">{{ stats.total_invoices }} document(s)</div>
+        </div>
+        <span class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-currency-exchange"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted fw-semibold">Collected Payments</div>
+          <div class="h4 fw-bold text-success mt-1 mb-0">{{ stats.paid_amount|currency(biz.currency) }}</div>
+          <div class="small text-muted mt-1">Expenses: {{ stats.total_expenses|currency(biz.currency) }}</div>
+        </div>
+        <span class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check2-circle"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted fw-semibold">Outstanding Payments</div>
+          <div class="h4 fw-bold text-primary mt-1 mb-0">{{ stats.pending_amount|currency(biz.currency) }}</div>
+          <div class="small text-danger mt-1">{{ stats.overdue_count }} overdue ({{ stats.overdue_amount|currency(biz.currency) }})</div>
+        </div>
+        <span class="stat-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-hourglass-split"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="small text-muted fw-semibold">Customers &amp; Stock</div>
+          <div class="h4 fw-bold text-navy mt-1 mb-0">{{ stats.total_customers }} <span class="fs-6 fw-normal text-muted">customers</span></div>
+          <div class="small {% if stats.low_stock_count > 0 %}text-danger fw-semibold{% else %}text-muted{% endif %} mt-1">
+            {{ stats.low_stock_count }} low-stock item(s) &bull; {{ stats.quotation_count }} quotes
+          </div>
+        </div>
+        <span class="stat-icon bg-info bg-opacity-10 text-info"><i class="bi bi-people"></i></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 1 Charts: Monthly Revenue & Payment Status -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-navy mb-0">Monthly Revenue &amp; Expense Analytics</h5>
+        <span class="small text-muted">{{ biz.currency }}</span>
+      </div>
+      <div style="height: 260px;">
+        <canvas id="monthlyRevenueChart"
+          data-months='{{ chart_months|tojson }}'
+          data-billed='{{ chart_billed|tojson }}'
+          data-collected='{{ chart_collected|tojson }}'
+          data-expenses='{{ chart_expenses|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="saas-card p-4 h-100">
+      <h5 class="fw-bold text-navy mb-3">Payment Status</h5>
+      <div style="height: 260px;">
+        <canvas id="paymentStatusChart"
+          data-labels='{{ status_counts.keys()|list|tojson }}'
+          data-values='{{ status_counts.values()|list|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2 Charts: Weekly Revenue & Customer Growth -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="saas-card p-4 h-100">
+      <h5 class="fw-bold text-navy mb-3">Weekly Revenue Trend (Last 8 Weeks)</h5>
+      <div style="height: 230px;">
+        <canvas id="weeklyRevenueChart"
+          data-labels='{{ week_labels|tojson }}'
+          data-billed='{{ week_billed|tojson }}'
+          data-collected='{{ week_collected|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="saas-card p-4 h-100">
+      <h5 class="fw-bold text-navy mb-3">Customer Growth (Last 6 Months)</h5>
+      <div style="height: 230px;">
+        <canvas id="customerGrowthChart"
+          data-labels='{{ cust_growth_labels|tojson }}'
+          data-new='{{ cust_growth_new|tojson }}'
+          data-total='{{ cust_growth_total|tojson }}'></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Top Customers, Top Products & Recent Activities -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="saas-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Top Customers</h6></div>
+      {% if top_customers %}
+      <div class="list-group list-group-flush small">
+        {% for tc in top_customers %}
+        <div class="list-group-item px-4 py-2 d-flex justify-content-between align-items-center">
+          <div>
+            {% if tc.customer_id %}
+              <a href="{{ url_for('customers.detail_customer', customer_id=tc.customer_id) }}" class="fw-semibold text-navy text-decoration-none">{{ tc.name }}</a>
+            {% else %}
+              <span class="fw-semibold text-navy">{{ tc.name }}</span>
+            {% endif %}
+            <div class="text-muted">{{ tc.count }} invoice(s)</div>
+          </div>
+          <span class="fw-bold text-primary">{{ tc.billed|currency(biz.currency) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No customer revenue data yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Frequently Invoiced Products</h6></div>
+      {% if top_products %}
+      <div class="list-group list-group-flush small">
+        {% for tp in top_products %}
+        <div class="list-group-item px-4 py-2 d-flex justify-content-between align-items-center">
+          <div class="text-truncate pe-2">
+            <div class="fw-semibold text-navy text-truncate">{{ tp.name }}</div>
+            <div class="text-muted">{{ tp.times }}x billed &bull; {{ tp.qty }} units</div>
+          </div>
+          <span class="fw-bold text-success">{{ tp.revenue|currency(biz.currency) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No invoiced items yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold text-navy mb-0">Recent Activities</h6>
+        <a href="{{ url_for('settings.audit_logs') }}" class="small text-decoration-none">Audit Log</a>
+      </div>
+      {% if recent_activities %}
+      <div class="list-group list-group-flush small">
+        {% for act in recent_activities %}
+        <div class="list-group-item px-4 py-2">
+          <div class="fw-semibold text-navy">{{ act.summary }}</div>
+          <div class="text-muted" style="font-size: 0.74rem;">{{ act.action|replace('_', ' ')|title }} &bull; {{ act.created_at|date_fmt }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">Financial actions will appear here automatically.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Recent Invoices & Recent Customers -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="saas-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-navy mb-0">Recent Invoices</h5>
+        <a href="{{ url_for('invoices.list_invoices') }}" class="small fw-semibold text-decoration-none">View All</a>
+      </div>
+      {% if recent_invoices %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr><th>Number #</th><th>Type</th><th>Customer</th><th>Due Date</th><th class="text-end">Total</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for inv in recent_invoices %}
+            <tr>
+              <td><a href="{{ url_for('invoices.detail_invoice', invoice_id=inv.id) }}" class="fw-semibold text-decoration-none">{{ inv.invoice_number }}</a></td>
+              <td class="small">{{ inv.doc_type_label }}</td>
+              <td>{{ inv.customer_name }}</td>
+              <td class="small text-muted">{{ inv.due_date|date_fmt }}</td>
+              <td class="text-end fw-semibold">{{ inv.grand_total|currency(inv.currency) }}</td>
+              <td><span class="badge-status status-{{ inv.effective_status }}">{{ inv.effective_status|replace('_', ' ')|title }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-receipt fs-1 d-block mb-2 opacity-50"></i>
+        <p class="mb-3">No invoices yet. Create your first invoice to start tracking revenue.</p>
+        <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-electric btn-sm">Create Invoice</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="saas-card overflow-hidden h-100">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-navy mb-0">Recent Customers</h5>
+        <a href="{{ url_for('customers.list_customers') }}" class="small fw-semibold text-decoration-none">View All</a>
+      </div>
+      {% if recent_customers %}
+      <div class="list-group list-group-flush">
+        {% for c in recent_customers %}
+        <a href="{{ url_for('customers.detail_customer', customer_id=c.id) }}" class="list-group-item list-group-item-action px-4 py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-semibold text-navy">{{ c.name }}</div>
+            <div class="small text-muted">{{ c.business_name or c.email or c.phone or 'Customer' }}</div>
+          </div>
+          <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-people fs-1 d-block mb-2 opacity-50"></i>
+        <p class="mb-3">No customers added yet.</p>
+        <a href="{{ url_for('customers.list_customers') }}" class="btn btn-outline-primary btn-sm">Add Customer</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

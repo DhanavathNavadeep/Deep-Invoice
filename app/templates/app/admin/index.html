@@ -1,0 +1,162 @@
+{% extends "base_app.html" %}
+{% block title %}Admin Panel | DEEP INVOICE{% endblock %}
+{% block page_title %}Platform Administration{% endblock %}
+{% block page_subtitle %}DEEP TECHNOLOGIES platform controls &bull; Customer invoice revenue remains strictly separate{% endblock %}
+
+{% block content %}
+<!-- Platform Metrics (Separate from Customer Business Revenue) -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Registered / Active Users</div><div class="h4 fw-bold text-navy mb-0">{{ usage.total_users }} / {{ usage.active_users }}</div><div class="small text-muted mt-1">{{ usage.referral_signups }} referral signup(s)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Free vs Paid Plans</div><div class="h4 fw-bold text-primary mb-0">{{ usage.free_subscriptions }} / {{ usage.paid_subscriptions }}</div><div class="small text-muted mt-1">Platform Sub Rev: ₹{{ "%.2f"|format(usage.subscription_revenue_inr) }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Businesses &amp; Customers</div><div class="h4 fw-bold text-navy mb-0">{{ usage.total_businesses }} / {{ usage.total_customers }}</div><div class="small text-muted mt-1">DB Engine: {{ db_dialect|upper }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="small text-muted">Documents &amp; Open Tickets</div><div class="h4 fw-bold text-warning mb-0">{{ usage.total_invoices + usage.total_quotations }} / {{ usage.open_tickets }}</div><div class="small text-muted mt-1">Expenses: {{ usage.total_expenses }}</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <!-- User & Subscription Management -->
+    <div class="saas-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom"><h5 class="fw-bold text-navy mb-0">User &amp; Account Suspension Controls</h5></div>
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>User</th><th>Role</th><th>Plan</th><th>Usage</th><th>Status</th><th class="text-end">Controls</th></tr></thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td><div class="fw-bold text-navy">{{ u.full_name }}</div><div class="text-muted">{{ u.email }}</div></td>
+              <td><span class="badge bg-light text-dark border">{{ u.role }}</span></td>
+              <td>
+                <form action="{{ url_for('admin.update_user_plan', user_id=u.id) }}" method="post" class="d-flex gap-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select name="plan" class="form-select form-select-sm" style="width: 110px;">
+                    {% for pl in ['FREE', 'PRO', 'BUSINESS'] %}<option value="{{ pl }}" {% if u.plan == pl %}selected{% endif %}>{{ pl }}</option>{% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                </form>
+              </td>
+              <td>{{ u.business_count }} biz / {{ u.invoice_count }} inv</td>
+              <td>{% if u.is_active %}<span class="badge bg-success bg-opacity-10 text-success">Active</span>{% else %}<span class="badge bg-danger bg-opacity-10 text-danger">Suspended</span>{% endif %}</td>
+              <td class="text-end">
+                <form action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" method="post">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">{{ 'Suspend' if u.is_active else 'Activate' }}</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Configurable INR Pricing Plans -->
+    <div class="saas-card p-4 mb-4">
+      <h5 class="fw-bold text-navy mb-3">Subscription Plan Pricing Management (INR)</h5>
+      <div class="row g-3">
+        {% for pl in plans %}
+        <div class="col-md-4">
+          <form action="{{ url_for('admin.update_plan_config', plan_id=pl.id) }}" method="post" class="p-3 rounded-3 border bg-light h-100 d-flex flex-column gap-2 small">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="fw-bold text-navy">{{ pl.code }} Plan</div>
+            <div><label class="form-label mb-0">Display Name</label><input name="name" class="form-control form-control-sm" value="{{ pl.name }}" required></div>
+            <div><label class="form-label mb-0">Monthly (₹)</label><input name="monthly_price_inr" type="number" step="0.01" min="0" class="form-control form-control-sm" value="{{ pl.monthly_price_inr }}" required></div>
+            <div><label class="form-label mb-0">Annual (₹)</label><input name="annual_price_inr" type="number" step="0.01" min="0" class="form-control form-control-sm" value="{{ pl.annual_price_inr }}" required></div>
+            <div><label class="form-label mb-0">Invoice Limit (0=Unlimited)</label><input name="invoice_limit" type="number" min="0" class="form-control form-control-sm" value="{{ pl.invoice_limit }}" required></div>
+            <div><label class="form-label mb-0">Tagline</label><input name="tagline" class="form-control form-control-sm" value="{{ pl.tagline or '' }}"></div>
+            <div><label class="form-label mb-0">Features (1 per line)</label><textarea name="features_summary" rows="3" class="form-control form-control-sm">{{ pl.features_summary or '' }}</textarea></div>
+            <div class="d-flex gap-3">
+              <div class="form-check"><input class="form-check-input" type="checkbox" name="is_featured" {% if pl.is_featured %}checked{% endif %}><label class="form-check-label">Popular</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" {% if pl.is_active %}checked{% endif %}><label class="form-check-label">Active</label></div>
+            </div>
+            <button type="submit" class="btn btn-electric btn-sm mt-auto">Update {{ pl.code }}</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Support, Feedback & Bug Tickets -->
+    <div class="saas-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="fw-bold text-navy mb-0">Support, Feedback &amp; Bug Tickets</h5>
+        <div class="d-flex gap-1">
+          {% for tk in ['all', 'support', 'feedback', 'bug', 'sales'] %}
+            <a href="{{ url_for('admin.index', ticket_type=tk) }}" class="btn btn-sm {% if ticket_type_filter == tk %}btn-navy{% else %}btn-outline-secondary{% endif %} rounded-pill">{{ tk|title }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% if tickets %}
+      <div class="p-3 d-grid gap-3">
+        {% for t in tickets %}
+        <div class="p-3 rounded-3 border bg-light">
+          <div class="d-flex justify-content-between align-items-start mb-1">
+            <div><strong class="text-navy">#{{ t.id }} [{{ (t.ticket_type or 'support')|upper }}] {{ t.subject }}</strong><div class="small text-muted">From: {{ t.name }} ({{ t.email }}) &bull; {{ t.created_at|date_fmt }}</div></div>
+            <span class="badge bg-navy">{{ t.status }}</span>
+          </div>
+          <p class="small mb-2">{{ t.message }}</p>
+          <form action="{{ url_for('admin.update_ticket', ticket_id=t.id) }}" method="post" class="row g-2 align-items-center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3"><select name="status" class="form-select form-select-sm">{% for s in ['open', 'in_progress', 'resolved'] %}<option value="{{ s }}" {% if t.status == s %}selected{% endif %}>{{ s|replace('_', ' ')|title }}</option>{% endfor %}</select></div>
+            <div class="col-md-7"><input name="admin_notes" type="text" class="form-control form-control-sm" value="{{ t.admin_notes or '' }}" placeholder="Admin response note..."></div>
+            <div class="col-md-2"><button type="submit" class="btn btn-sm btn-electric w-100">Update</button></div>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No support requests match this filter.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4 mb-4">
+      <h5 class="fw-bold text-navy mb-3">Platform Settings</h5>
+      <form action="{{ url_for('admin.update_platform_settings') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="platDemo" name="demo_mode" {% if platform.demo_mode %}checked{% endif %}><label class="form-check-label small fw-semibold" for="platDemo">Demo Mode (Unlock all features)</label></div>
+        <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="platReg" name="allow_registration" {% if platform.allow_registration %}checked{% endif %}><label class="form-check-label small fw-semibold" for="platReg">Allow New Registrations</label></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Free Plan Invoice Limit</label><input name="free_invoice_limit" type="number" min="1" class="form-control form-control-sm" value="{{ platform.free_invoice_limit }}"></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Pro Plan Invoice Limit</label><input name="pro_invoice_limit" type="number" min="1" class="form-control form-control-sm" value="{{ platform.pro_invoice_limit }}"></div>
+        <div class="mb-2"><label class="form-label small fw-semibold">Support Email</label><input name="support_email" type="email" class="form-control form-control-sm" value="{{ platform.support_email }}"></div>
+        <div class="mb-3"><label class="form-label small fw-semibold">Announcement Banner</label><input name="announcement_banner" type="text" class="form-control form-control-sm" value="{{ platform.announcement_banner or '' }}" placeholder="Optional banner shown on public site"></div>
+        <button type="submit" class="btn btn-electric w-100">Save Platform Settings</button>
+      </form>
+    </div>
+
+    <div class="saas-card p-4 mb-4">
+      <h5 class="fw-bold text-navy mb-2"><i class="bi bi-database-lock text-primary me-1"></i> Backup &amp; Restore</h5>
+      <div class="small text-muted mb-2">Last Backup: <strong>{{ platform.last_backup_at|date_fmt if platform.last_backup_at else 'Never recorded' }}</strong></div>
+      <form action="{{ url_for('admin.download_platform_backup') }}" method="post" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-navy btn-sm w-100"><i class="bi bi-download me-1"></i> Download Platform Backup</button>
+      </form>
+      <form action="{{ url_for('admin.restore_platform_backup') }}" method="post" enctype="multipart/form-data" data-confirm="Restore database from this .db backup? A safety copy of the current DB will be saved first.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small fw-semibold">Restore Local SQLite (.db)</label>
+        <input type="file" name="backup_file" accept=".db" class="form-control form-control-sm mb-2" required>
+        <button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-upload me-1"></i> Restore Backup</button>
+      </form>
+    </div>
+
+    <div class="saas-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy mb-0">Webhook &amp; Monitoring</h6>
+        <a href="{{ url_for('monitoring.health_check') }}" target="_blank" class="small text-decoration-none">/health</a>
+      </div>
+      {% if webhook_logs %}
+        <div class="d-grid gap-2 small">
+          {% for wl in webhook_logs %}
+          <div class="p-2 rounded-3 bg-light border">
+            <div class="d-flex justify-content-between"><strong>{{ wl.event_type }}</strong><span class="badge bg-secondary">{{ wl.status }}</span></div>
+            <div class="text-muted">{{ wl.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No webhook events logged yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

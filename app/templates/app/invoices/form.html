@@ -1,0 +1,502 @@
+{% extends "base_app.html" %}
+{% block title %}{{ 'Edit ' + invoice.invoice_number if mode == 'edit' else 'Create Document' }} | DEEP INVOICE{% endblock %}
+{% block page_title %}{{ 'Edit ' + invoice.invoice_number if mode == 'edit' else 'Create Invoice / Billing Document' }}{% endblock %}
+{% block page_subtitle %}Supports Standard Invoices, Proforma Invoices, Credit/Debit Notes, Recurring Schedules &amp; Custom Colors{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+  <div class="d-flex align-items-center gap-3">
+    <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img" style="height: 44px;">
+    <div class="border-start ps-3 small">
+      <div class="fw-bold text-navy">Billing As: {{ biz.name }}</div>
+      <div class="text-muted">{% if biz.gstin %}GSTIN: {{ biz.gstin }} &bull; {% endif %}{{ biz.currency }}</div>
+    </div>
+  </div>
+  {% if biz.logo_filename %}
+    <div class="d-flex align-items-center gap-2 small text-muted">
+      <span>Your Business Logo:</span>
+      <img src="{{ url_for('static', filename='uploads/' ~ biz.logo_filename) }}" alt="{{ biz.name }}" style="max-height: 36px; object-fit: contain;" class="border rounded p-1 bg-white">
+    </div>
+  {% endif %}
+</div>
+
+<form id="invoiceForm" method="post" data-loading="true"
+      data-seller-state="{{ (invoice.seller_state if invoice else biz.state) or '' }}"
+      data-default-tax="{{ biz.default_tax_rate or '18.00' }}"
+      data-allow-overselling="{{ '1' if biz.allow_overselling else '0' }}"
+      data-csrf="{{ csrf_token() }}"
+      data-lookup-url="{{ url_for('scanner.api_lookup') }}"
+      data-search-url="{{ url_for('scanner.api_search') }}"
+      data-quick-create-url="{{ url_for('scanner.api_quick_create') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div id="scannedCodesContainer"></div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="saas-card p-4 mb-4">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label for="docTypeSelect" class="form-label fw-semibold">Document Type</label>
+            {% set dt_val = invoice.document_type if invoice else default_doc_type %}
+            <select id="docTypeSelect" name="document_type" class="form-select">
+              <option value="invoice" {% if dt_val == 'invoice' %}selected{% endif %}>Invoice</option>
+              <option value="proforma" {% if dt_val == 'proforma' %}selected{% endif %}>Proforma Invoice</option>
+              <option value="credit_note" {% if dt_val == 'credit_note' %}selected{% endif %}>Credit Note</option>
+              <option value="debit_note" {% if dt_val == 'debit_note' %}selected{% endif %}>Debit Note</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="invoiceNumberInput" class="form-label fw-semibold">Document #</label>
+            <input id="invoiceNumberInput" name="invoice_number" type="text" class="form-control fw-semibold" required
+                   value="{{ invoice.invoice_number if invoice else suggested_number }}">
+          </div>
+          <div class="col-md-2">
+            <label for="invoiceDateInput" class="form-label fw-semibold">Date</label>
+            <input id="invoiceDateInput" name="invoice_date" type="date" class="form-control" required value="{{ default_invoice_date }}">
+          </div>
+          <div class="col-md-2">
+            <label for="dueDateInput" class="form-label fw-semibold">Due Date</label>
+            <input id="dueDateInput" name="due_date" type="date" class="form-control" required value="{{ default_due_date }}">
+          </div>
+          <div class="col-md-2">
+            <label for="currencySelect" class="form-label fw-semibold">Currency</label>
+            <select id="currencySelect" name="currency" class="form-select">
+              {% set cur_val = invoice.currency if invoice else biz.currency %}
+              {% for code in ['INR', 'USD', 'EUR', 'GBP'] %}
+                <option value="{{ code }}" {% if cur_val == code %}selected{% endif %}>{{ code }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <h5 class="fw-bold text-navy mb-0">Customer Details</h5>
+          <div style="min-width: 240px;">
+            <select id="customerSelect" name="customer_id" class="form-select form-select-sm" aria-label="Select saved customer">
+              <option value="">-- Choose Saved Customer (Optional) --</option>
+              {% for c in customers %}
+                <option value="{{ c.id }}"
+                        data-name="{{ c.name }}"
+                        data-business="{{ c.business_name or '' }}"
+                        data-phone="{{ c.phone or '' }}"
+                        data-email="{{ c.email or '' }}"
+                        data-address="{{ c.billing_address or '' }}"
+                        data-state="{{ c.state or '' }}"
+                        data-gstin="{{ c.gstin or '' }}"
+                        {% if (invoice and invoice.customer_id == c.id) or (preselect_customer_id == c.id) %}selected{% endif %}>
+                  {{ c.name }}{% if c.business_name %} ({{ c.business_name }}){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% set sel_cust = namespace(obj=None) %}
+        {% if not invoice and preselect_customer_id %}
+          {% for c in customers %}{% if c.id == preselect_customer_id %}{% set sel_cust.obj = c %}{% endif %}{% endfor %}
+        {% endif %}
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="customerNameInput" class="form-label fw-semibold">Customer Name <span class="text-danger">*</span></label>
+            <input id="customerNameInput" name="customer_name" type="text" class="form-control" required
+                   value="{{ invoice.customer_name if invoice else (sel_cust.obj.name if sel_cust.obj else '') }}" placeholder="Full name or contact person">
+          </div>
+          <div class="col-md-6">
+            <label for="customerBusinessInput" class="form-label fw-semibold">Business Name</label>
+            <input id="customerBusinessInput" name="customer_business_name" type="text" class="form-control"
+                   value="{{ invoice.customer_business_name if invoice else (sel_cust.obj.business_name if sel_cust.obj else '') }}" placeholder="Company / Shop name">
+          </div>
+          <div class="col-md-4">
+            <label for="customerPhoneInput" class="form-label fw-semibold">Phone</label>
+            <input id="customerPhoneInput" name="customer_phone" type="text" class="form-control"
+                   value="{{ invoice.customer_phone if invoice else (sel_cust.obj.phone if sel_cust.obj else '') }}" placeholder="+91 9876543210">
+          </div>
+          <div class="col-md-4">
+            <label for="customerEmailInput" class="form-label fw-semibold">Email</label>
+            <input id="customerEmailInput" name="customer_email" type="email" class="form-control"
+                   value="{{ invoice.customer_email if invoice else (sel_cust.obj.email if sel_cust.obj else '') }}" placeholder="billing@client.com">
+          </div>
+          <div class="col-md-4">
+            <label for="customerStateInput" class="form-label fw-semibold">State</label>
+            <select id="customerStateInput" name="customer_state" class="form-select">
+              <option value="">-- Select State --</option>
+              {% set c_state = invoice.customer_state if invoice else (sel_cust.obj.state if sel_cust.obj else '') %}
+              {% for st in states %}
+                <option value="{{ st }}" {% if c_state == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-8">
+            <label for="customerAddressInput" class="form-label fw-semibold">Billing Address</label>
+            <textarea id="customerAddressInput" name="customer_address" rows="2" class="form-control" placeholder="Street, City, PIN">{{ invoice.customer_address if invoice else (sel_cust.obj.billing_address if sel_cust.obj else '') }}</textarea>
+          </div>
+          <div class="col-md-4">
+            <label for="customerGstinInput" class="form-label fw-semibold">Buyer GSTIN (Optional)</label>
+            <input id="customerGstinInput" name="customer_gstin" type="text" class="form-control text-uppercase" maxlength="15"
+                   value="{{ invoice.customer_gstin if invoice else (sel_cust.obj.gstin if sel_cust.obj else '') }}" placeholder="29ABCDE1234F1Z5">
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Items -->
+      <div class="saas-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h5 class="fw-bold text-navy mb-0">Products &amp; Services</h5>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="scanProductBtn" class="btn btn-electric btn-sm rounded-3">
+              <i class="bi bi-qr-code-scan me-1"></i> Scan Product
+            </button>
+            <button type="button" id="scanServiceBtn" class="btn btn-outline-info text-navy btn-sm rounded-3">
+              <i class="bi bi-briefcase me-1"></i> Scan Service
+            </button>
+            <button type="button" id="searchManualBtn" class="btn btn-outline-secondary btn-sm rounded-3">
+              <i class="bi bi-search me-1"></i> Search Manually
+            </button>
+            <button type="button" id="addLineItemBtn" class="btn btn-outline-primary btn-sm rounded-3">
+              <i class="bi bi-plus-lg me-1"></i> Add Item
+            </button>
+          </div>
+        </div>
+        <div id="invoiceStockAlert" class="alert alert-warning py-2 small d-none" role="alert"></div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="min-width: 170px;">Saved Product</th>
+                <th style="min-width: 200px;">Description <span class="text-danger">*</span></th>
+                <th class="gst-only-section" style="min-width: 95px;">HSN/SAC</th>
+                <th style="min-width: 80px;">Qty</th>
+                <th style="min-width: 110px;">Unit Price</th>
+                <th style="min-width: 85px;">Disc %</th>
+                <th style="min-width: 85px;">Tax %</th>
+                <th class="text-end" style="min-width: 110px;">Line Total</th>
+                <th style="width: 42px;"></th>
+              </tr>
+            </thead>
+            <tbody id="invoiceItemsBody">
+              {% set existing_items = invoice.items if invoice and invoice.items else [] %}
+              {% if existing_items %}
+                {% for it in existing_items %}
+                <tr class="invoice-item-row">
+                  <td>
+                    <input type="hidden" name="item_product_id[]" class="item-product-id" value="{{ it.product_id or '' }}">
+                    <input type="hidden" name="item_code[]" class="item-code" value="{{ it.product_code or '' }}">
+                    <select class="form-select form-select-sm item-product-select" aria-label="Select product">
+                      <option value="">Custom Item</option>
+                      {% for p in products %}
+                        <option value="{{ p.id }}" data-code="{{ p.product_code or '' }}" data-hsn="{{ p.hsn_sac or '' }}"
+                                data-desc="{{ p.name }}{% if p.description %} - {{ p.description }}{% endif %}"
+                                data-price="{{ p.unit_price }}" data-tax="{{ p.tax_rate }}"
+                                data-type="{{ p.item_type or 'product' }}"
+                                data-track="{{ '1' if p.track_inventory else '0' }}"
+                                data-stock="{{ p.stock_quantity }}"
+                                data-unit="{{ p.unit_of_measurement or 'pcs' }}"
+                                {% if it.product_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td><input type="text" name="item_description[]" class="form-control form-control-sm item-desc" required value="{{ it.description }}"></td>
+                  <td class="gst-only-section"><input type="text" name="item_hsn[]" class="form-control form-control-sm item-hsn" value="{{ it.hsn_sac or '' }}" placeholder="HSN"></td>
+                  <td><input type="number" step="0.001" min="0.001" name="item_qty[]" class="form-control form-control-sm item-qty calc-trigger" required value="{{ it.quantity }}"></td>
+                  <td><input type="number" step="0.01" min="0" name="item_price[]" class="form-control form-control-sm item-price calc-trigger" required value="{{ it.unit_price }}"></td>
+                  <td><input type="number" step="0.01" min="0" max="100" name="item_discount[]" class="form-control form-control-sm item-discount calc-trigger" value="{{ it.discount_percent }}"></td>
+                  <td><input type="number" step="0.01" min="0" max="100" name="item_tax[]" class="form-control form-control-sm item-tax calc-trigger" value="{{ it.tax_rate }}"></td>
+                  <td class="text-end fw-semibold item-line-total">{{ it.line_total|currency(invoice.currency) }}</td>
+                  <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove row"><i class="bi bi-x-lg"></i></button></td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                {% set pre_prod = namespace(obj=None) %}
+                {% if preselect_product_id %}
+                  {% for p in products %}{% if p.id == preselect_product_id %}{% set pre_prod.obj = p %}{% endif %}{% endfor %}
+                {% endif %}
+                <tr class="invoice-item-row">
+                  <td>
+                    <input type="hidden" name="item_product_id[]" class="item-product-id" value="{{ pre_prod.obj.id if pre_prod.obj else '' }}">
+                    <input type="hidden" name="item_code[]" class="item-code" value="{{ pre_prod.obj.product_code if pre_prod.obj else '' }}">
+                    <select class="form-select form-select-sm item-product-select" aria-label="Select product">
+                      <option value="">Custom Item</option>
+                      {% for p in products %}
+                        <option value="{{ p.id }}" data-code="{{ p.product_code or '' }}" data-hsn="{{ p.hsn_sac or '' }}"
+                                data-desc="{{ p.name }}{% if p.description %} - {{ p.description }}{% endif %}"
+                                data-price="{{ p.unit_price }}" data-tax="{{ p.tax_rate }}"
+                                data-type="{{ p.item_type or 'product' }}"
+                                data-track="{{ '1' if p.track_inventory else '0' }}"
+                                data-stock="{{ p.stock_quantity }}"
+                                data-unit="{{ p.unit_of_measurement or 'pcs' }}"
+                                {% if pre_prod.obj and pre_prod.obj.id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td><input type="text" name="item_description[]" class="form-control form-control-sm item-desc" required value="{{ (pre_prod.obj.name ~ (' - ' ~ pre_prod.obj.description if pre_prod.obj.description else '')) if pre_prod.obj else '' }}" placeholder="Service or product description"></td>
+                  <td class="gst-only-section"><input type="text" name="item_hsn[]" class="form-control form-control-sm item-hsn" value="{{ pre_prod.obj.hsn_sac if pre_prod.obj else '' }}" placeholder="HSN/SAC"></td>
+                  <td><input type="number" step="0.001" min="0.001" name="item_qty[]" class="form-control form-control-sm item-qty calc-trigger" required value="1"></td>
+                  <td><input type="number" step="0.01" min="0" name="item_price[]" class="form-control form-control-sm item-price calc-trigger" required value="{{ pre_prod.obj.unit_price if pre_prod.obj else '0.00' }}"></td>
+                  <td><input type="number" step="0.01" min="0" max="100" name="item_discount[]" class="form-control form-control-sm item-discount calc-trigger" value="0"></td>
+                  <td><input type="number" step="0.01" min="0" max="100" name="item_tax[]" class="form-control form-control-sm item-tax calc-trigger" value="{{ pre_prod.obj.tax_rate if pre_prod.obj else (biz.default_tax_rate or '0') }}"></td>
+                  <td class="text-end fw-semibold item-line-total">₹0.00</td>
+                  <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove row"><i class="bi bi-x-lg"></i></button></td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Notes & Instructions -->
+      <div class="saas-card p-4">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="notesInput" class="form-label fw-semibold">Notes</label>
+            <textarea id="notesInput" name="notes" rows="3" class="form-control">{{ invoice.notes if invoice else (biz.default_notes or '') }}</textarea>
+          </div>
+          <div class="col-md-4">
+            <label for="payInstrInput" class="form-label fw-semibold">Payment Instructions</label>
+            <textarea id="payInstrInput" name="payment_instructions" rows="3" class="form-control">{{ invoice.payment_instructions if invoice else (biz.bank_instructions or '') }}</textarea>
+          </div>
+          <div class="col-md-4">
+            <label for="termsInput" class="form-label fw-semibold">Terms &amp; Conditions</label>
+            <textarea id="termsInput" name="terms_conditions" rows="3" class="form-control">{{ invoice.terms_conditions if invoice else (biz.default_terms or '') }}</textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="col-lg-4">
+      <div class="saas-card p-4 mb-4">
+        <h5 class="fw-bold text-navy mb-3">GST, Template &amp; Recurring</h5>
+        {% set gst_checked = invoice.is_gst_enabled if invoice else biz.default_gst_enabled %}
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="gstEnabledToggle" name="is_gst_enabled" {% if gst_checked %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="gstEnabledToggle">Enable India GST Invoice</label>
+        </div>
+
+        <div class="gst-only-section">
+          <div class="mb-3">
+            <label for="placeOfSupplyInput" class="form-label fw-semibold small">Place of Supply (State)</label>
+            <select id="placeOfSupplyInput" name="place_of_supply" class="form-select form-select-sm">
+              <option value="">-- Match Customer / Seller State --</option>
+              {% set pos_val = invoice.place_of_supply if invoice else '' %}
+              {% for st in states %}
+                <option value="{{ st }}" {% if pos_val == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <span id="gstSupplyBadge" class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 w-100">Intra-State Supply</span>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="taxVerifiedCheck" name="is_tax_verified" {% if invoice and invoice.is_tax_verified %}checked{% endif %}>
+            <label class="form-check-label small" for="taxVerifiedCheck">
+              I have verified the applicable GST rates, HSN/SAC codes, and supply details.
+            </label>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-8">
+            <label for="templateSelect" class="form-label fw-semibold small">PDF Template</label>
+            <select id="templateSelect" name="template_name" class="form-select form-select-sm">
+              {% set tpl_val = invoice.template_name if invoice else biz.default_template %}
+              {% for key, meta in templates.items() %}
+                <option value="{{ key }}" {% if tpl_val == key %}selected{% endif %}>{{ meta.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label for="accentColorInput" class="form-label fw-semibold small">Accent Color</label>
+            <input id="accentColorInput" name="accent_color" type="color" class="form-control form-control-color form-control-sm w-100"
+                   value="{{ invoice.accent_color if invoice else (biz.accent_color or '#2563EB') }}">
+          </div>
+        </div>
+
+        {% if mode == 'create' %}
+        <div class="border-top pt-3">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="recurringToggle" name="is_recurring">
+            <label class="form-check-label small fw-semibold" for="recurringToggle">Repeat as Recurring Invoice</label>
+          </div>
+          <select name="recurrence_interval" class="form-select form-select-sm" aria-label="Recurrence interval">
+            <option value="weekly">Weekly</option>
+            <option value="monthly" selected>Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="saas-card p-4">
+        <h5 class="fw-bold text-navy mb-3">Summary</h5>
+        <div class="mb-3">
+          <label for="invoiceDiscountInput" class="form-label small fw-semibold">Additional Discount</label>
+          <input id="invoiceDiscountInput" name="invoice_discount_amount" type="number" step="0.01" min="0" class="form-control form-control-sm"
+                 value="{{ invoice.invoice_discount_amount if invoice else '0.00' }}">
+        </div>
+
+        <dl class="row small mb-3">
+          <dt class="col-6 text-muted fw-normal">Subtotal</dt>
+          <dd class="col-6 text-end fw-semibold" id="sumSubtotal">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal">Total Discount</dt>
+          <dd class="col-6 text-end text-danger" id="sumDiscount">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal">Taxable Value</dt>
+          <dd class="col-6 text-end fw-semibold" id="sumTaxable">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal gst-only-section">CGST</dt>
+          <dd class="col-6 text-end gst-only-section" id="sumCgst">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal gst-only-section">SGST</dt>
+          <dd class="col-6 text-end gst-only-section" id="sumSgst">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal gst-only-section">IGST</dt>
+          <dd class="col-6 text-end gst-only-section" id="sumIgst">₹0.00</dd>
+          <dt class="col-6 text-muted fw-normal">Total Tax</dt>
+          <dd class="col-6 text-end fw-semibold" id="sumTax">₹0.00</dd>
+        </dl>
+
+        <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center mb-3">
+          <span class="fw-bold text-navy">Grand Total</span>
+          <span class="h4 fw-bold text-primary mb-0" id="sumGrandTotal">₹0.00</span>
+        </div>
+
+        {% if mode == 'create' %}
+        <div class="p-3 rounded-3 border bg-primary bg-opacity-10 border-primary border-opacity-25 mb-3">
+          <div class="fw-bold small text-navy mb-2">
+            <i class="bi bi-send-check text-primary me-1"></i> Auto-Send to Customer on Issue
+          </div>
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="autoSendEmail" name="auto_send_email" {% if biz.auto_send_email %}checked{% endif %}>
+            <label class="form-check-label small" for="autoSendEmail"><i class="bi bi-envelope me-1"></i> Auto-send PDF to Customer Mail</label>
+          </div>
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="autoSendWhatsapp" name="auto_send_whatsapp" {% if biz.auto_send_whatsapp %}checked{% endif %}>
+            <label class="form-check-label small" for="autoSendWhatsapp"><i class="bi bi-whatsapp text-success me-1"></i> Prepare Mobile WhatsApp</label>
+          </div>
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="autoSendSms" name="auto_send_sms" {% if biz.auto_send_sms %}checked{% endif %}>
+            <label class="form-check-label small" for="autoSendSms"><i class="bi bi-chat-dots text-primary me-1"></i> Prepare Mobile Messages (SMS)</label>
+          </div>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="autoIncludePortal" name="auto_include_portal" checked>
+            <label class="form-check-label small" for="autoIncludePortal"><i class="bi bi-link-45deg me-1"></i> Include Customer Portal PDF Link</label>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="d-grid gap-2">
+          <button type="submit" name="save_action" value="issue" class="btn btn-electric py-2">
+            <i class="bi bi-check2-circle me-1"></i> {{ 'Save Changes' if mode == 'edit' else 'Save & Issue Document' }}
+          </button>
+          <button type="submit" name="save_action" value="draft" class="btn btn-outline-secondary py-2 rounded-3">
+            <i class="bi bi-file-earmark me-1"></i> Save as Draft
+          </button>
+          <a href="{{ url_for('invoices.list_invoices') }}" class="btn btn-link btn-sm text-muted text-decoration-none">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- Smart Invoice Scanner & Manual Search Modal -->
+<div class="modal fade" id="invoiceScannerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header bg-navy text-white">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="invScannerModalTitle">
+            <i class="bi bi-qr-code-scan me-2 text-electric"></i>Scan Product / Service
+          </h5>
+          <div class="small text-white-50" id="invScannerModalSub">Scan barcode/QR with camera or search your catalogue manually.</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="border rounded-4 p-3 bg-light h-100">
+              <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+                <button type="button" class="btn btn-sm btn-electric" id="invStartCamBtn">
+                  <i class="bi bi-camera-video me-1"></i> Start Camera
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger d-none" id="invStopCamBtn">
+                  <i class="bi bi-stop-circle me-1"></i> Stop
+                </button>
+                <select id="invCameraSelect" class="form-select form-select-sm" style="max-width: 135px;" aria-label="Camera select">
+                  <option value="">Auto Camera</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-warning d-none" id="invTorchBtn" title="Flashlight">
+                  <i class="bi bi-lightning-charge"></i>
+                </button>
+              </div>
+              <div id="invCamStatus" class="small text-muted mb-2">Camera is idle. Click "Start Camera" or enter code below.</div>
+              <div id="invReaderBox" class="rounded-3 overflow-hidden bg-dark text-white d-flex align-items-center justify-content-center" style="min-height: 220px;">
+                <span class="small text-white-50">Camera preview ready</span>
+              </div>
+              <form id="invManualCodeForm" class="input-group input-group-sm mt-3">
+                <input type="text" class="form-control" id="invManualCodeInput" placeholder="Enter / USB scan barcode or QR ID...">
+                <button class="btn btn-primary" type="submit">Lookup</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="border rounded-4 p-3 h-100 d-flex flex-column gap-3">
+              <div>
+                <label for="invManualSearchInput" class="form-label small fw-bold text-navy mb-1">Search Catalogue Manually</label>
+                <div class="input-group input-group-sm">
+                  <input type="text" id="invManualSearchInput" class="form-control" placeholder="Name, SKU, barcode, HSN/SAC...">
+                  <button type="button" id="invManualSearchBtn" class="btn btn-outline-primary"><i class="bi bi-search"></i></button>
+                </div>
+              </div>
+              <div id="invSearchResults" class="list-group list-group-flush small border rounded-3 overflow-auto" style="max-height: 170px;">
+                <div class="p-3 text-muted text-center">Type or scan a code to see matching items.</div>
+              </div>
+
+              <!-- Selected / Scanned Item Result -->
+              <div id="invMatchedPanel" class="p-3 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 d-none">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <div>
+                    <span class="badge bg-primary mb-1" id="invMatchedType">PRODUCT</span>
+                    <div class="fw-bold text-navy" id="invMatchedName">-</div>
+                    <div class="small text-muted" id="invMatchedMeta">-</div>
+                  </div>
+                  <div class="text-end fw-bold text-primary" id="invMatchedPrice">₹0.00</div>
+                </div>
+                <div id="invMatchedStockWarn" class="small text-danger fw-semibold d-none mb-2"></div>
+                <div class="d-flex align-items-center gap-2">
+                  <label for="invMatchedQty" class="small fw-semibold mb-0">Qty:</label>
+                  <input type="number" id="invMatchedQty" class="form-control form-control-sm" style="width: 84px;" min="0.001" step="0.001" value="1">
+                  <button type="button" id="invAddMatchedBtn" class="btn btn-sm btn-electric flex-grow-1">
+                    <i class="bi bi-plus-circle me-1"></i> Add to Invoice
+                  </button>
+                </div>
+              </div>
+
+              <!-- Not Found Quick Create -->
+              <div id="invNotFoundPanel" class="p-3 rounded-3 bg-warning bg-opacity-10 border border-warning border-opacity-50 d-none small">
+                <div class="fw-bold text-navy mb-1"><i class="bi bi-exclamation-triangle text-warning me-1"></i> Code Not Found: <code id="invUnknownCode"></code></div>
+                <div class="text-muted mb-2">Quick-save this scanned item to your catalogue &amp; add to invoice:</div>
+                <div class="row g-2">
+                  <div class="col-7"><input type="text" id="invQcName" class="form-control form-control-sm" placeholder="Item name *"></div>
+                  <div class="col-5"><input type="number" step="0.01" min="0" id="invQcPrice" class="form-control form-control-sm" placeholder="Price *"></div>
+                  <div class="col-6"><input type="number" step="0.01" min="0" max="100" id="invQcTax" class="form-control form-control-sm" value="{{ biz.default_tax_rate or '18.00' }}" placeholder="Tax %"></div>
+                  <div class="col-6"><input type="number" step="0.001" min="0" id="invQcStock" class="form-control form-control-sm" value="10" placeholder="Opening stock"></div>
+                  <div class="col-12 d-grid"><button type="button" id="invQcSaveBtn" class="btn btn-sm btn-warning fw-semibold">Save &amp; Add to Invoice</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+<script src="{{ url_for('static', filename='js/invoice_form.js') }}"></script>
+{% endblock %}

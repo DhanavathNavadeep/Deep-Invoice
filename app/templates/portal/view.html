@@ -1,0 +1,97 @@
+{% extends "base_public.html" %}
+{% block title %}Customer Portal — {{ biz.name }} | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="saas-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="d-flex align-items-center gap-3">
+        {% if biz.logo_filename %}
+          <img src="{{ url_for('static', filename='uploads/' ~ biz.logo_filename) }}" alt="{{ biz.name }}" style="max-height: 52px; object-fit: contain;" class="rounded border p-1 bg-white">
+        {% endif %}
+        <div>
+          <span class="badge bg-primary bg-opacity-10 text-primary mb-1">SECURE CUSTOMER PORTAL</span>
+          <h3 class="fw-bold text-navy mb-0">{{ biz.name }}</h3>
+          <div class="small text-muted">Prepared for {{ customer.name }}{% if customer.business_name %} ({{ customer.business_name }}){% endif %}</div>
+        </div>
+      </div>
+      <div class="small text-muted text-md-end">
+        <div class="mb-1">
+          <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img ms-md-auto" style="height: 36px;">
+        </div>
+        <div>Link expires: {{ entry.expires_at|date_fmt }}</div>
+        {% if biz.email %}<div>Contact: {{ biz.email }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if biz.bank_instructions %}
+    <div class="saas-card p-4 mb-4 bg-light">
+      <h6 class="fw-bold text-navy mb-1"><i class="bi bi-bank text-primary me-1"></i> Payment Instructions</h6>
+      <div class="small text-muted" style="white-space: pre-line;">{{ biz.bank_instructions }}</div>
+    </div>
+    {% endif %}
+
+    <div class="saas-card overflow-hidden mb-4">
+      <div class="p-3 px-4 border-bottom"><h5 class="fw-bold text-navy mb-0">Your Invoices</h5></div>
+      {% if invoices %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>Number #</th><th>Type</th><th>Date</th><th>Due Date</th><th class="text-end">Total</th><th class="text-end">Balance Due</th><th>Status</th><th class="text-end">PDF</th></tr></thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td class="fw-bold text-navy">{{ inv.invoice_number }}</td>
+              <td>{{ inv.doc_type_label }}</td>
+              <td>{{ inv.invoice_date|date_fmt }}</td>
+              <td>{{ inv.due_date|date_fmt }}</td>
+              <td class="text-end fw-semibold">{{ inv.grand_total|currency(inv.currency) }}</td>
+              <td class="text-end {% if inv.balance_due > 0 %}text-danger fw-semibold{% endif %}">{{ inv.balance_due|currency(inv.currency) }}</td>
+              <td><span class="badge-status status-{{ inv.effective_status }}">{{ inv.effective_status|replace('_', ' ')|title }}</span></td>
+              <td class="text-end">
+                <a href="{{ url_for('portal.portal_invoice_pdf', token=token, invoice_id=inv.id) }}" class="btn btn-sm btn-electric"><i class="bi bi-file-earmark-pdf me-1"></i> PDF</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No issued invoices are available in your portal yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="saas-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom"><h5 class="fw-bold text-navy mb-0">Your Quotations</h5></div>
+      {% if quotations %}
+      <div class="table-responsive">
+        <table class="table table-saas mb-0 small">
+          <thead><tr><th>Quote #</th><th>Date</th><th>Valid Until</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for qt in quotations %}
+            <tr>
+              <td class="fw-bold text-navy">{{ qt.quotation_number }}</td>
+              <td>{{ qt.quotation_date|date_fmt }}</td>
+              <td>{{ qt.expiry_date|date_fmt }}</td>
+              <td class="text-end fw-semibold">{{ qt.grand_total|currency(qt.currency) }}</td>
+              <td><span class="badge-status status-{{ qt.effective_status }}">{{ qt.effective_status|title }}</span></td>
+              <td class="text-end">
+                <a href="{{ url_for('portal.portal_quotation_pdf', token=token, quotation_id=qt.id) }}" class="btn btn-sm btn-outline-primary me-1">PDF</a>
+                {% if qt.status == 'sent' %}
+                <form action="{{ url_for('portal.portal_respond_quotation', token=token, quotation_id=qt.id) }}" method="post" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" name="decision" value="accepted" class="btn btn-sm btn-success">Accept</button>
+                  <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-outline-danger">Decline</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No quotations are available in your portal.</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

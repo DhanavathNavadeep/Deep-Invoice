@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="DEEP INVOICE Logo">
+  <defs>
+    <linearGradient id="di-navy" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B162C"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="di-blue" x1="18" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#di-navy)"/>
+  <path d="M19 14C19 12.3431 20.3431 11 22 11H37L46 20V50C46 51.6569 44.6569 53 43 53H22C20.3431 53 19 51.6569 19 50V14Z" fill="#FFFFFF"/>
+  <path d="M37 11L46 20H39C37.8954 20 37 19.1046 37 18V11Z" fill="#93C5FD"/>
+  <rect x="24" y="24" width="16" height="3.2" rx="1.6" fill="#0F172A"/>
+  <rect x="24" y="31" width="12" height="3" rx="1.5" fill="#64748B"/>
+  <rect x="24" y="37.5" width="9" height="3" rx="1.5" fill="#94A3B8"/>
+  <circle cx="43" cy="43" r="9" fill="url(#di-blue)" stroke="#FFFFFF" stroke-width="2.2"/>
+  <path d="M39.5 43.2L41.9 45.6L46.8 40.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

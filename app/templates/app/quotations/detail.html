@@ -1,0 +1,90 @@
+{% extends "base_app.html" %}
+{% block title %}Quotation {{ quotation.quotation_number }} | DEEP INVOICE{% endblock %}
+{% block page_title %}Quotation {{ quotation.quotation_number }}{% endblock %}
+{% block page_subtitle %}Date {{ quotation.quotation_date|date_fmt }} &bull; Valid Until {{ quotation.expiry_date|date_fmt }}{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span class="badge-status status-{{ quotation.effective_status }}">{{ quotation.effective_status|title }}</span>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('quotations.download_pdf', quotation_id=quotation.id) }}" class="btn btn-electric btn-sm px-3"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm"><i class="bi bi-whatsapp me-1"></i> WhatsApp</a>
+
+    {% if quotation.status not in ('converted', 'rejected') %}
+      <form action="{{ url_for('quotations.update_status', quotation_id=quotation.id) }}" method="post" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" name="action" value="accepted" class="btn btn-outline-primary btn-sm">Mark Accepted</button>
+      </form>
+      <form action="{{ url_for('quotations.update_status', quotation_id=quotation.id) }}" method="post" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" name="action" value="rejected" class="btn btn-outline-danger btn-sm">Mark Rejected</button>
+      </form>
+    {% endif %}
+
+    {% if quotation.status == 'converted' and quotation.converted_invoice_id %}
+      <a href="{{ url_for('invoices.detail_invoice', invoice_id=quotation.converted_invoice_id) }}" class="btn btn-navy btn-sm">View Converted Invoice</a>
+    {% elif quotation.status != 'rejected' %}
+      <form action="{{ url_for('quotations.convert_to_invoice', quotation_id=quotation.id) }}" method="post" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-navy btn-sm"><i class="bi bi-arrow-right-circle me-1"></i> Convert to Invoice</button>
+      </form>
+    {% endif %}
+
+    {% if quotation.status != 'converted' %}
+      <form action="{{ url_for('quotations.delete_quotation', quotation_id=quotation.id) }}" method="post" class="d-inline" data-confirm="Delete quotation {{ quotation.quotation_number }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="invoice-paper">
+  <div class="d-flex justify-content-between border-bottom pb-3 mb-4" style="border-color: {{ quotation.accent_color or '#2563EB' }} !important;">
+    <div>
+      <h3 class="fw-bold mb-1">{{ quotation.seller_name }}</h3>
+      <div class="small text-muted">{{ quotation.seller_address or '' }}</div>
+      {% if quotation.seller_gstin %}<div class="small fw-semibold">GSTIN: {{ quotation.seller_gstin }}</div>{% endif %}
+    </div>
+    <div class="text-end">
+      <div class="h3 fw-bold mb-1" style="color: {{ quotation.accent_color or '#2563EB' }};">QUOTATION</div>
+      <div class="fw-semibold">#{{ quotation.quotation_number }}</div>
+      <div class="small text-muted">Valid Until: {{ quotation.expiry_date|date_fmt }}</div>
+    </div>
+  </div>
+
+  <div class="mb-4 small">
+    <strong>Prepared For:</strong> {{ quotation.customer_name }}
+    {% if quotation.customer_business_name %} ({{ quotation.customer_business_name }}){% endif %}<br>
+    {{ quotation.customer_address or '' }}
+  </div>
+
+  <table class="table table-bordered small mb-4">
+    <thead class="table-light"><tr><th>#</th><th>Description</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Tax</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+      {% for it in quotation.items %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ it.description }}</td>
+        <td class="text-end">{{ it.quantity }}</td>
+        <td class="text-end">{{ it.unit_price|currency(quotation.currency) }}</td>
+        <td class="text-end">{{ it.tax_amount|currency(quotation.currency) }}</td>
+        <td class="text-end fw-semibold">{{ it.line_total|currency(quotation.currency) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="row small">
+    <div class="col-md-7">
+      <strong>Amount in Words:</strong> {{ quotation.grand_total|amount_words(quotation.currency) }}
+      {% if quotation.notes %}<div class="mt-2 text-muted"><strong>Notes:</strong> {{ quotation.notes }}</div>{% endif %}
+    </div>
+    <div class="col-md-5 text-end">
+      <div>Subtotal: {{ quotation.subtotal|currency(quotation.currency) }}</div>
+      <div>Tax Total: {{ quotation.tax_total|currency(quotation.currency) }}</div>
+      <div class="h5 fw-bold text-navy mt-2">Quoted Total: {{ quotation.grand_total|currency(quotation.currency) }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

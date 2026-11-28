@@ -1,0 +1,28 @@
+{% extends "base_app.html" %}
+{% block title %}Audit Logs | DEEP INVOICE{% endblock %}
+{% block page_title %}Financial Audit Logs{% endblock %}
+{% block page_subtitle %}Immutable trail of invoice, quotation, payment, expense, inventory, and backup actions{% endblock %}
+
+{% block content %}
+<div class="saas-card overflow-hidden">
+  {% if logs %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0 small">
+      <thead><tr><th>Timestamp</th><th>Entity</th><th>Action</th><th>Summary</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><span class="badge bg-light text-navy border">{{ log.entity_type|title }}</span></td>
+          <td class="fw-semibold">{{ log.action|replace('_', ' ')|title }}</td>
+          <td>{{ log.summary }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted small">No audit entries recorded yet for this business.</div>
+  {% endif %}
+</div>
+{% endblock %}

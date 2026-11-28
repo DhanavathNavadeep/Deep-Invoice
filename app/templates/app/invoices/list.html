@@ -1,0 +1,219 @@
+{% extends "base_app.html" %}
+{% block title %}Invoices | DEEP INVOICE{% endblock %}
+{% block page_title %}Invoices &amp; Billing Documents{% endblock %}
+{% block page_subtitle %}Advanced search, sorting, pagination, recurring schedules, and CSV export{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Quick Search</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Invoice #, customer, email...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Document Type</label>
+      <select name="document_type" class="form-select form-select-sm">
+        <option value="all" {% if filters.document_type == 'all' %}selected{% endif %}>All Types</option>
+        <option value="invoice" {% if filters.document_type == 'invoice' %}selected{% endif %}>Invoice</option>
+        <option value="proforma" {% if filters.document_type == 'proforma' %}selected{% endif %}>Proforma</option>
+        <option value="credit_note" {% if filters.document_type == 'credit_note' %}selected{% endif %}>Credit Note</option>
+        <option value="debit_note" {% if filters.document_type == 'debit_note' %}selected{% endif %}>Debit Note</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="all" {% if filters.status == 'all' %}selected{% endif %}>All Statuses</option>
+        <option value="draft" {% if filters.status == 'draft' %}selected{% endif %}>Draft</option>
+        <option value="sent" {% if filters.status == 'sent' %}selected{% endif %}>Unpaid / Sent</option>
+        <option value="partially_paid" {% if filters.status == 'partially_paid' %}selected{% endif %}>Partially Paid</option>
+        <option value="paid" {% if filters.status == 'paid' %}selected{% endif %}>Paid</option>
+        <option value="overdue" {% if filters.status == 'overdue' %}selected{% endif %}>Overdue</option>
+        <option value="cancelled" {% if filters.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Business Profile</label>
+      <select name="business_id" class="form-select form-select-sm">
+        {% for b in owned_businesses %}
+          <option value="{{ b.id }}" {% if filters.business_id == (b.id|string) %}selected{% endif %}>{{ b.name }}</option>
+        {% endfor %}
+        {% if owned_businesses|length > 1 %}
+          <option value="all" {% if filters.business_id == 'all' %}selected{% endif %}>All My Businesses</option>
+        {% endif %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-navy btn-sm flex-grow-1">Apply</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#advSearchBox" title="More filters"><i class="bi bi-sliders"></i></button>
+      <a href="{{ url_for('invoices.export_csv', **filters) }}" class="btn btn-outline-success btn-sm" title="Export CSV"><i class="bi bi-filetype-csv"></i></a>
+      <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-electric btn-sm"><i class="bi bi-plus-lg"></i></a>
+    </div>
+
+    <div class="collapse {% if filters.date_from or filters.date_to or filters.due_from or filters.min_amount or filters.max_amount or filters.invoice_number or filters.customer_name %}show{% endif %} col-12 mt-2" id="advSearchBox">
+      <div class="row g-2 p-3 rounded-3 bg-light border">
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Invoice #</label>
+          <input type="text" name="invoice_number" value="{{ filters.invoice_number }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Customer</label>
+          <input type="text" name="customer_name" value="{{ filters.customer_name }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Inv Date From</label>
+          <input type="date" name="date_from" value="{{ filters.date_from }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Inv Date To</label>
+          <input type="date" name="date_to" value="{{ filters.date_to }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Due From</label>
+          <input type="date" name="due_from" value="{{ filters.due_from }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Due To</label>
+          <input type="date" name="due_to" value="{{ filters.due_to }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Min Amount</label>
+          <input type="number" step="0.01" name="min_amount" value="{{ filters.min_amount }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Max Amount</label>
+          <input type="number" step="0.01" name="max_amount" value="{{ filters.max_amount }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Sort By</label>
+          <select name="sort_by" class="form-select form-select-sm">
+            <option value="invoice_date" {% if filters.sort_by == 'invoice_date' %}selected{% endif %}>Invoice Date</option>
+            <option value="due_date" {% if filters.sort_by == 'due_date' %}selected{% endif %}>Due Date</option>
+            <option value="grand_total" {% if filters.sort_by == 'grand_total' %}selected{% endif %}>Total Amount</option>
+            <option value="balance_due" {% if filters.sort_by == 'balance_due' %}selected{% endif %}>Balance Due</option>
+            <option value="invoice_number" {% if filters.sort_by == 'invoice_number' %}selected{% endif %}>Invoice #</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold mb-1">Order</label>
+          <select name="sort_dir" class="form-select form-select-sm">
+            <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Descending</option>
+            <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Ascending</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <a href="{{ url_for('invoices.list_invoices') }}" class="btn btn-outline-secondary btn-sm w-100">Reset Filters</a>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden mb-4">
+  <div class="px-4 py-2 border-bottom d-flex justify-content-between align-items-center small text-muted">
+    <span>Showing {{ invoices|length }} of {{ total_count }} matching document(s)</span>
+    <span>Page {{ page }} of {{ total_pages }}</span>
+  </div>
+  {% if invoices %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Number #</th>
+          <th>Type</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th>Due Date</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Balance</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td>
+            <a href="{{ url_for('invoices.detail_invoice', invoice_id=inv.id) }}" class="fw-bold text-decoration-none text-navy">{{ inv.invoice_number }}</a>
+            {% if inv.is_recurring %}<span class="badge bg-info bg-opacity-10 text-info ms-1" title="Recurring {{ inv.recurrence_interval }}"><i class="bi bi-arrow-repeat"></i></span>{% endif %}
+          </td>
+          <td class="small">{{ inv.doc_type_label }}</td>
+          <td>
+            <div class="fw-semibold">{{ inv.customer_name }}</div>
+            <div class="small text-muted">{{ inv.seller_name }}</div>
+          </td>
+          <td class="small">{{ inv.invoice_date|date_fmt }}</td>
+          <td class="small">{{ inv.due_date|date_fmt }}</td>
+          <td class="text-end fw-semibold">{{ inv.grand_total|currency(inv.currency) }}</td>
+          <td class="text-end {% if inv.balance_due > 0 and inv.status != 'cancelled' %}text-danger fw-semibold{% else %}text-muted{% endif %}">{{ inv.balance_due|currency(inv.currency) }}</td>
+          <td><span class="badge-status status-{{ inv.effective_status }}">{{ inv.effective_status|replace('_', ' ')|title }}</span></td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a href="{{ url_for('invoices.detail_invoice', invoice_id=inv.id) }}" class="btn btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+              <a href="{{ url_for('invoices.download_pdf', invoice_id=inv.id) }}" class="btn btn-outline-primary" title="Download PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+              {% if not inv.is_issued_immutable and inv.status != 'cancelled' %}
+              <a href="{{ url_for('invoices.edit_invoice', invoice_id=inv.id) }}" class="btn btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-center">
+    <nav aria-label="Invoice pagination">
+      <ul class="pagination pagination-sm mb-0">
+        {% for p in range(1, total_pages + 1) %}
+          <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('invoices.list_invoices', page=p, **filters) }}">{{ p }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="p-5 text-center text-muted">
+    <i class="bi bi-receipt-cutoff fs-1 d-block mb-2 opacity-50"></i>
+    <h5 class="text-navy fw-bold">No Documents Found</h5>
+    <p class="small mb-3">Try adjusting your search criteria or create a new invoice.</p>
+    <a href="{{ url_for('invoices.create_invoice') }}" class="btn btn-electric btn-sm px-3">Create Invoice</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if recurring_templates %}
+<div class="saas-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0"><i class="bi bi-arrow-repeat text-primary me-1"></i> Recurring Invoice Schedules</h6></div>
+  <div class="table-responsive">
+    <table class="table table-saas mb-0 small">
+      <thead><tr><th>Template #</th><th>Customer</th><th>Interval</th><th>Next Run</th><th>Status</th><th class="text-end">Controls</th></tr></thead>
+      <tbody>
+        {% for rt in recurring_templates %}
+        <tr>
+          <td><a href="{{ url_for('invoices.detail_invoice', invoice_id=rt.id) }}" class="fw-semibold text-decoration-none">{{ rt.invoice_number }}</a></td>
+          <td>{{ rt.customer_name }}</td>
+          <td class="text-capitalize">{{ rt.recurrence_interval }}</td>
+          <td>{{ rt.next_recurrence_date|date_fmt }}</td>
+          <td>{% if rt.recurrence_active %}<span class="badge bg-success bg-opacity-10 text-success">Active</span>{% else %}<span class="badge bg-secondary bg-opacity-10 text-secondary">Paused</span>{% endif %}</td>
+          <td class="text-end">
+            <form action="{{ url_for('invoices.run_recurring_now', invoice_id=rt.id) }}" method="post" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary">Generate Now</button>
+            </form>
+            <form action="{{ url_for('invoices.toggle_recurring', invoice_id=rt.id) }}" method="post" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">{{ 'Pause' if rt.recurrence_active else 'Resume' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

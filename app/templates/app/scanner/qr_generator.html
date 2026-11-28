@@ -1,0 +1,123 @@
+{% extends "base_app.html" %}
+{% block title %}QR Code Generator &amp; Labels | DEEP INVOICE{% endblock %}
+{% block page_title %}QR Code Generator &amp; Printable Labels{% endblock %}
+{% block page_subtitle %}Generate PNG/SVG QR codes for products, services, catalogue, business card &amp; invoice payments{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-md-6">
+    <div class="saas-card p-4 h-100 d-flex align-items-center gap-4">
+      <img src="{{ url_for('scanner.catalogue_qr_image', ext='png') }}" alt="Catalogue QR" width="110" height="110" class="border rounded bg-white p-1">
+      <div>
+        <h6 class="fw-bold text-navy mb-1">Product Catalogue QR</h6>
+        <p class="small text-muted mb-2">Encodes your business catalogue identifier for quick scanning.</p>
+        <a href="{{ url_for('scanner.catalogue_qr_image', ext='png', download=1) }}" class="btn btn-electric btn-sm">Download PNG</a>
+        <a href="{{ url_for('scanner.catalogue_qr_image', ext='svg', download=1) }}" class="btn btn-outline-secondary btn-sm">Download SVG</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="saas-card p-4 h-100 d-flex align-items-center gap-4">
+      <img src="{{ url_for('scanner.business_qr_image', ext='png') }}" alt="Business Contact QR" width="110" height="110" class="border rounded bg-white p-1">
+      <div>
+        <h6 class="fw-bold text-navy mb-1">Business Information vCard QR</h6>
+        <p class="small text-muted mb-2">Encodes {{ biz.name }} phone, email, address, website &amp; GSTIN.</p>
+        <a href="{{ url_for('scanner.business_qr_image', ext='png', download=1) }}" class="btn btn-electric btn-sm">Download PNG</a>
+        <a href="{{ url_for('scanner.business_qr_image', ext='svg', download=1) }}" class="btn btn-outline-secondary btn-sm">Download SVG</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Products & Services QR + Bulk Label Print -->
+<div class="saas-card overflow-hidden mb-4">
+  <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h5 class="fw-bold text-navy mb-0">Products &amp; Services QR Codes</h5>
+    <div class="d-flex gap-2">
+      <button type="button" id="printSelectedLabelsBtn" class="btn btn-navy btn-sm"><i class="bi bi-printer me-1"></i> Print Selected Labels PDF</button>
+      <a href="{{ url_for('scanner.print_labels_pdf') }}" target="_blank" class="btn btn-electric btn-sm"><i class="bi bi-grid-3x3-gap me-1"></i> Print All Labels PDF</a>
+    </div>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0 small">
+      <thead><tr><th><input type="checkbox" id="selectAllItemsChk"></th><th>QR Preview</th><th>Item</th><th>Identifiers</th><th class="text-end">Price</th><th class="text-end">Downloads &amp; Label</th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td><input type="checkbox" class="label-item-chk" value="{{ it.id }}"></td>
+          <td><img src="{{ url_for('scanner.item_qr_image', product_id=it.id, ext='png') }}" alt="{{ it.name }}" width="54" height="54" class="border rounded bg-white p-1"></td>
+          <td>
+            <div class="fw-bold text-navy">{{ it.name }}</div>
+            <span class="badge bg-light text-dark border">{{ (it.item_type or 'product')|title }}</span>
+          </td>
+          <td>
+            <div>QR: <code>{{ it.qr_identifier }}</code></div>
+            {% if it.product_code %}<div>Code: {{ it.product_code }}</div>{% endif %}
+            {% if it.barcode_number %}<div>Barcode ({{ it.barcode_format or 'Retail' }}): {{ it.barcode_number }}</div>{% endif %}
+          </td>
+          <td class="text-end fw-semibold">{{ it.unit_price|currency(biz.currency) }} / {{ it.unit_of_measurement or 'pcs' }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('scanner.item_qr_image', product_id=it.id, ext='png', download=1) }}" class="btn btn-sm btn-outline-primary">PNG</a>
+            <a href="{{ url_for('scanner.item_qr_image', product_id=it.id, ext='svg', download=1) }}" class="btn btn-sm btn-outline-secondary">SVG</a>
+            <a href="{{ url_for('scanner.print_labels_pdf', ids=it.id) }}" target="_blank" class="btn btn-sm btn-outline-dark">Label PDF</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted small">Add products or services first to generate QR codes and printable labels.</div>
+  {% endif %}
+</div>
+
+<!-- Invoice Payment Reference QR -->
+<div class="saas-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom"><h6 class="fw-bold text-navy mb-0">Invoice Payment Reference QR Codes</h6></div>
+  {% if invoices %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0 small">
+      <thead><tr><th>QR</th><th>Invoice #</th><th>Customer</th><th class="text-end">Balance Due</th><th class="text-end">Download</th></tr></thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td><img src="{{ url_for('scanner.invoice_payment_qr', invoice_id=inv.id, ext='png') }}" alt="{{ inv.invoice_number }}" width="46" height="46" class="border rounded bg-white p-1"></td>
+          <td class="fw-semibold">{{ inv.invoice_number }}</td>
+          <td>{{ inv.customer_name }}</td>
+          <td class="text-end">{{ inv.balance_due|currency(inv.currency) }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('scanner.invoice_payment_qr', invoice_id=inv.id, ext='png', download=1) }}" class="btn btn-sm btn-outline-primary">PNG</a>
+            <a href="{{ url_for('scanner.invoice_payment_qr', invoice_id=inv.id, ext='svg', download=1) }}" class="btn btn-sm btn-outline-secondary">SVG</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted small">No active invoices yet.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const selectAll = document.getElementById('selectAllItemsChk');
+  if (selectAll) {
+    selectAll.addEventListener('change', () => {
+      document.querySelectorAll('.label-item-chk').forEach((c) => c.checked = selectAll.checked);
+    });
+  }
+  const printBtn = document.getElementById('printSelectedLabelsBtn');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      const ids = Array.from(document.querySelectorAll('.label-item-chk:checked')).map((c) => c.value);
+      const base = "{{ url_for('scanner.print_labels_pdf') }}";
+      window.open(ids.length ? `${base}?ids=${ids.join(',')}` : base, '_blank');
+    });
+  }
+});
+</script>
+{% endblock %}

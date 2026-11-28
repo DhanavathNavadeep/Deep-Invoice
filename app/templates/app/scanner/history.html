@@ -1,0 +1,51 @@
+{% extends "base_app.html" %}
+{% block title %}Scan History | DEEP INVOICE{% endblock %}
+{% block page_title %}Scan History{% endblock %}
+{% block page_subtitle %}Searchable audit log of QR &amp; barcode scans across products, services, and invoices{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search scanned code, product/service name..."></div>
+    <div class="col-md-3">
+      <select name="result" class="form-select form-select-sm">
+        <option value="all" {% if result_filter == 'all' %}selected{% endif %}>All Results</option>
+        {% for r in ['found', 'not_found', 'invalid', 'created_item', 'added_to_invoice'] %}
+          <option value="{{ r }}" {% if result_filter == r %}selected{% endif %}>{{ r|replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><button type="submit" class="btn btn-navy btn-sm w-100">Filter</button></div>
+    <div class="col-md-2"><a href="{{ url_for('scanner.hub') }}" class="btn btn-electric btn-sm w-100"><i class="bi bi-qr-code-scan me-1"></i> Open Scanner</a></div>
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden">
+  {% if scans %}
+  <div class="table-responsive">
+    <table class="table table-saas mb-0 small">
+      <thead><tr><th>Scan Date</th><th>Scanned Code</th><th>Product / Service</th><th>Mode / Format</th><th>Result</th><th>User</th><th>Invoice</th></tr></thead>
+      <tbody>
+        {% for sc in scans %}
+        <tr>
+          <td class="text-muted">{{ sc.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><code>{{ sc.scanned_code }}</code></td>
+          <td class="fw-semibold text-navy">{{ sc.item_name or '—' }}</td>
+          <td>{{ sc.scan_mode|replace('_', ' ')|title }}{% if sc.detected_format %} ({{ sc.detected_format }}){% endif %}</td>
+          <td><span class="badge bg-light text-navy border">{{ sc.scan_result|replace('_', ' ')|title }}</span></td>
+          <td>{{ sc.user.full_name if sc.user else '—' }}</td>
+          <td>
+            {% if sc.invoice %}
+              <a href="{{ url_for('invoices.detail_invoice', invoice_id=sc.invoice.id) }}" class="fw-semibold text-decoration-none">{{ sc.invoice.invoice_number }}</a>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-5 text-center text-muted small">No scan history records match your search.</div>
+  {% endif %}
+</div>
+{% endblock %}

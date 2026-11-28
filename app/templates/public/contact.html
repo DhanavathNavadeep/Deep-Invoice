@@ -1,0 +1,37 @@
+{% extends "base_public.html" %}
+{% block title %}Contact Information | DEEP INVOICE{% endblock %}
+{% block content %}
+<section class="bg-navy text-white py-5">
+  <div class="container py-3">
+    <span class="badge bg-primary bg-opacity-25 text-info mb-2">CONTACT</span>
+    <h1 class="fw-bold">Contact {{ tech_company }}</h1>
+    <p class="lead text-light opacity-75 mb-0">Reach the team behind DEEP INVOICE.</p>
+  </div>
+</section>
+<section class="py-5">
+  <div class="container" style="max-width: 820px;">
+    <div class="saas-card p-4 p-lg-5">
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h5 class="fw-bold text-navy mb-3">Organization</h5>
+          <ul class="list-unstyled small text-muted d-grid gap-2">
+            <li><strong>Product:</strong> DEEP INVOICE</li>
+            <li><strong>Technology Company:</strong> {{ tech_company }}</li>
+            <li><strong>Parent Group:</strong> {{ parent_company }}</li>
+            <li><strong>Primary Domain:</strong> {{ primary_domain }}</li>
+            <li>
+              <strong>Support Email:</strong>
+              <a href="mailto:{{ support_email }}" class="text-decoration-none">{{ support_email }}</a>
+            </li>
+          </ul>
+        </div>
+        <div class="col-md-6">
+          <h5 class="fw-bold text-navy mb-3">Get Assistance</h5>
+          <p class="small text-muted">For technical support, bug reports, billing questions, or feedback, submit a tracked ticket through our support portal.</p>
+          <a href="{{ url_for('public.support') }}" class="btn btn-electric px-4">Open Support Form</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

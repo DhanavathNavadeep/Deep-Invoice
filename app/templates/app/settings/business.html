@@ -1,0 +1,160 @@
+{% extends "base_app.html" %}
+{% block title %}Business Settings | DEEP INVOICE{% endblock %}
+{% block page_title %}Business Settings{% endblock %}
+{% block page_subtitle %}Company branding, logo, currency, date format, numbering, GST &amp; multi-business profiles{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-4">
+      <h5 class="fw-bold text-navy mb-3">Active Business Profile</h5>
+      <form method="post" enctype="multipart/form-data" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6"><label for="bizName" class="form-label small fw-semibold">Business Name <span class="text-danger">*</span></label><input id="bizName" name="name" type="text" class="form-control" required value="{{ biz.name if biz else '' }}"></div>
+          <div class="col-md-6"><label for="bizEmail" class="form-label small fw-semibold">Business Email</label><input id="bizEmail" name="email" type="email" class="form-control" value="{{ biz.email if biz and biz.email else '' }}"></div>
+          <div class="col-md-4"><label for="bizPhone" class="form-label small fw-semibold">Phone</label><input id="bizPhone" name="phone" type="text" class="form-control" value="{{ biz.phone if biz and biz.phone else '' }}"></div>
+          <div class="col-md-4"><label for="bizWebsite" class="form-label small fw-semibold">Website</label><input id="bizWebsite" name="website" type="text" class="form-control" value="{{ biz.website if biz and biz.website else '' }}" placeholder="https://example.com"></div>
+          <div class="col-md-4">
+            <label for="bizState" class="form-label small fw-semibold">State (for GST)</label>
+            <select id="bizState" name="state" class="form-select"><option value="">-- Select State --</option>{% for st in states %}<option value="{{ st }}" {% if biz and biz.state == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-8"><label for="bizAddress" class="form-label small fw-semibold">Address</label><textarea id="bizAddress" name="address" rows="2" class="form-control">{{ biz.address if biz and biz.address else '' }}</textarea></div>
+          <div class="col-md-4"><label for="bizGstin" class="form-label small fw-semibold">Business GSTIN</label><input id="bizGstin" name="gstin" type="text" class="form-control text-uppercase" maxlength="15" value="{{ biz.gstin if biz and biz.gstin else '' }}" placeholder="29ABCDE1234F1Z5"></div>
+
+          <hr class="my-2">
+
+          <div class="col-md-3">
+            <label for="bizCurrency" class="form-label small fw-semibold">Currency</label>
+            <select id="bizCurrency" name="currency" class="form-select">
+              <option value="INR" {% if not biz or biz.currency == 'INR' %}selected{% endif %}>INR (₹)</option>
+              <option value="USD" {% if biz and biz.currency == 'USD' %}selected{% endif %}>USD ($)</option>
+              <option value="EUR" {% if biz and biz.currency == 'EUR' %}selected{% endif %}>EUR (€)</option>
+              <option value="GBP" {% if biz and biz.currency == 'GBP' %}selected{% endif %}>GBP (£)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="bizDateFmt" class="form-label small fw-semibold">Date Format</label>
+            <select id="bizDateFmt" name="date_format" class="form-select">
+              {% for fmt, ex in date_formats %}
+                <option value="{{ fmt }}" {% if biz and biz.date_format == fmt %}selected{% endif %}>{{ ex }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="bizTpl" class="form-label small fw-semibold">Default PDF Template</label>
+            <select id="bizTpl" name="default_template" class="form-select">
+              {% for key, meta in templates.items() %}<option value="{{ key }}" {% if biz and biz.default_template == key %}selected{% endif %}>{{ meta.label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="bizColor" class="form-label small fw-semibold">Brand Color</label>
+            <input id="bizColor" name="accent_color" type="color" class="form-control form-control-color w-100" value="{{ biz.accent_color if biz and biz.accent_color else '#2563EB' }}">
+          </div>
+
+          <div class="col-md-4"><label for="bizPrefix" class="form-label small fw-semibold">Invoice Number Format</label><input id="bizPrefix" name="invoice_prefix_format" type="text" class="form-control" value="{{ biz.invoice_prefix_format if biz else 'INV-{YYYY}-{SEQ}' }}"></div>
+          <div class="col-md-2"><label for="bizSeq" class="form-label small fw-semibold">Inv Seq #</label><input id="bizSeq" name="next_invoice_seq" type="number" min="1" class="form-control" value="{{ biz.next_invoice_seq if biz else 1 }}"></div>
+          <div class="col-md-4"><label for="bizQPrefix" class="form-label small fw-semibold">Quotation Format</label><input id="bizQPrefix" name="quotation_prefix_format" type="text" class="form-control" value="{{ biz.quotation_prefix_format if biz else 'QT-{YYYY}-{SEQ}' }}"></div>
+          <div class="col-md-2"><label for="bizQSeq" class="form-label small fw-semibold">Quote Seq #</label><input id="bizQSeq" name="next_quotation_seq" type="number" min="1" class="form-control" value="{{ biz.next_quotation_seq if biz else 1 }}"></div>
+
+          <div class="col-md-4"><label for="bizTax" class="form-label small fw-semibold">Default Tax Rate (%)</label><input id="bizTax" name="default_tax_rate" type="number" step="0.01" min="0" max="100" class="form-control" value="{{ biz.default_tax_rate if biz else '18.00' }}"></div>
+          <div class="col-md-4">
+            <label for="bizTermsPay" class="form-label small fw-semibold">Default Payment Terms</label>
+            <select id="bizTermsPay" name="default_payment_terms" class="form-select">
+              {% for t in ['Due on Receipt', 'Net 7', 'Net 14', 'Net 30', 'Net 45', 'Net 60'] %}<option value="{{ t }}" {% if biz and biz.default_payment_terms == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4 d-flex flex-column justify-content-end gap-2">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="bizGstDefault" name="default_gst_enabled" {% if biz and biz.default_gst_enabled %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="bizGstDefault">GST Enabled by Default</label>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="bizAllowOverselling" name="allow_overselling" {% if biz and biz.allow_overselling %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="bizAllowOverselling">Allow Overselling Inventory</label>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="fw-bold small text-navy mb-2"><i class="bi bi-send text-primary me-1"></i> Automatic Customer Invoice Delivery Defaults (on Issue)</div>
+              <div class="d-flex flex-wrap gap-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="bizAutoEmail" name="auto_send_email" {% if biz and biz.auto_send_email %}checked{% endif %}>
+                  <label class="form-check-label small" for="bizAutoEmail">Auto-Send Email PDF</label>
+                </div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="bizAutoWa" name="auto_send_whatsapp" {% if biz and biz.auto_send_whatsapp %}checked{% endif %}>
+                  <label class="form-check-label small" for="bizAutoWa">Prepare Mobile WhatsApp</label>
+                </div>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="bizAutoSms" name="auto_send_sms" {% if biz and biz.auto_send_sms %}checked{% endif %}>
+                  <label class="form-check-label small" for="bizAutoSms">Prepare Mobile Messages (SMS)</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12"><label for="bizBank" class="form-label small fw-semibold">Bank Account / Payment Instructions</label><textarea id="bizBank" name="bank_instructions" rows="2" class="form-control" placeholder="Bank Name, A/C No, IFSC, UPI ID">{{ biz.bank_instructions if biz and biz.bank_instructions else '' }}</textarea></div>
+          <div class="col-md-6"><label for="bizNotes" class="form-label small fw-semibold">Default Invoice Notes</label><textarea id="bizNotes" name="default_notes" rows="2" class="form-control">{{ biz.default_notes if biz and biz.default_notes else '' }}</textarea></div>
+          <div class="col-md-6"><label for="bizTerms" class="form-label small fw-semibold">Default Terms &amp; Conditions</label><textarea id="bizTerms" name="default_terms" rows="2" class="form-control">{{ biz.default_terms if biz and biz.default_terms else '' }}</textarea></div>
+
+          <div class="col-12">
+            <label for="bizLogo" class="form-label small fw-semibold">Company Logo (PNG, JPG, WEBP)</label>
+            <input id="bizLogo" name="logo" type="file" accept=".png,.jpg,.jpeg,.webp" class="form-control">
+            {% if biz and biz.logo_filename %}
+              <div class="d-flex align-items-center gap-3 mt-2">
+                <img src="{{ url_for('static', filename='uploads/' ~ biz.logo_filename) }}" alt="Business Logo" style="max-height: 48px;" class="border rounded p-1 bg-white">
+                <div class="form-check"><input class="form-check-input" type="checkbox" id="removeLogo" name="remove_logo" value="1"><label class="form-check-label small text-danger" for="removeLogo">Remove current logo</label></div>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="col-12 mt-3"><button type="submit" class="btn btn-electric px-4 py-2">Save Business Settings</button></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4 mb-4">
+      <h5 class="fw-bold text-navy mb-3">Business Profiles</h5>
+      <div class="d-grid gap-2 mb-3">
+        {% for b in all_businesses %}
+        <div class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center {% if biz and b.id == biz.id %}bg-primary bg-opacity-10 border-primary{% endif %}">
+          <div>
+            <div class="fw-semibold small text-navy">{{ b.name }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">{{ b.currency }}</div>
+          </div>
+          {% if biz and b.id == biz.id %}
+            <span class="badge bg-primary">Active</span>
+          {% else %}
+            <form action="{{ url_for('settings.switch_business', biz_id=b.id) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary">Switch</button>
+            </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <form action="{{ url_for('settings.create_business_profile') }}" method="post" class="border-top pt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h6 class="fw-bold small text-navy mb-2">Add Another Business Profile</h6>
+        <div class="mb-2"><input name="new_business_name" type="text" class="form-control form-control-sm" required placeholder="New business name"></div>
+        <div class="mb-2"><select name="new_currency" class="form-select form-select-sm"><option value="INR">INR (₹)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="GBP">GBP (£)</option></select></div>
+        <button type="submit" class="btn btn-navy btn-sm w-100">Create &amp; Switch</button>
+      </form>
+    </div>
+
+    <div class="saas-card p-4">
+      <h6 class="fw-bold text-navy mb-2">Workspace Backup &amp; Audit</h6>
+      <p class="small text-muted">Export a JSON backup of this business's customers, products, expenses, invoices, and payments.</p>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('settings.download_backup') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download me-1"></i> Download JSON Backup</a>
+        <a href="{{ url_for('settings.audit_logs') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text me-1"></i> View Audit Logs</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
