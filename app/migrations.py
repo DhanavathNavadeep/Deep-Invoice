@@ -3,6 +3,9 @@ from sqlalchemy import inspect, text
 
 PHASE2_AND_LAUNCH_COLUMNS = {
     "users": [
+        ("phone", "VARCHAR(40) NULL"),
+        ("firebase_uid", "VARCHAR(128) NULL"),
+        ("auth_provider", "VARCHAR(32) NOT NULL DEFAULT 'password'"),
         ("notify_invoice_created", "BOOLEAN NOT NULL DEFAULT 1"),
         ("notify_payment_recorded", "BOOLEAN NOT NULL DEFAULT 1"),
         ("notify_overdue_alerts", "BOOLEAN NOT NULL DEFAULT 1"),
@@ -61,6 +64,8 @@ INDEX_STATEMENTS = [
     "CREATE INDEX IF NOT EXISTS ix_expenses_biz_date ON expenses (business_id, expense_date)",
     "CREATE INDEX IF NOT EXISTS ix_audit_logs_biz_created ON audit_logs (business_id, created_at)",
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_referral_code ON users (referral_code)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone ON users (phone)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_firebase_uid ON users (firebase_uid)",
     "CREATE INDEX IF NOT EXISTS ix_products_biz_barcode ON products (business_id, barcode_number)",
     "CREATE INDEX IF NOT EXISTS ix_products_biz_qr ON products (business_id, qr_identifier)",
     "CREATE INDEX IF NOT EXISTS ix_scan_history_biz_created ON scan_history (business_id, created_at)",

@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 from app.extensions import db
 from app.models import AuditLog, Business, Customer, Expense, Invoice, Product, User
 from app.utils.audit import log_audit
+from app.utils.firebase_auth import normalize_phone_e164
 from app.utils.formatting import ALLOWED_DATE_FORMATS
 from app.utils.gst import STATE_NAMES, is_valid_gstin
 from app.utils.pdf_generator import TEMPLATE_THEMES
@@ -324,15 +325,24 @@ def profile():
         if action == "update_profile":
             full_name = clean_str(request.form.get("full_name"), 120)
             email = clean_str(request.form.get("email"), 180).lower()
+            raw_phone = clean_str(request.form.get("phone"), 40)
+            phone_norm = normalize_phone_e164(raw_phone) if raw_phone else ""
             if len(full_name) < 2 or not is_valid_email(email):
                 flash("Please provide a valid name and email address.", "danger")
+                return redirect(url_for("settings.profile"))
+            if raw_phone and not phone_norm:
+                flash("Please provide a valid mobile phone number (8-15 digits).", "danger")
                 return redirect(url_for("settings.profile"))
             existing = User.query.filter(User.email == email, User.id != current_user.id).first()
             if existing:
                 flash("That email address is already registered to another account.", "danger")
                 return redirect(url_for("settings.profile"))
+            if phone_norm and User.query.filter(User.phone == phone_norm, User.id != current_user.id).first():
+                flash("That mobile phone number is already linked to another account.", "danger")
+                return redirect(url_for("settings.profile"))
             current_user.full_name = full_name
             current_user.email = email
+            current_user.phone = phone_norm or None
             db.session.commit()
             flash("Profile details updated.", "success")
         elif action == "update_notifications":

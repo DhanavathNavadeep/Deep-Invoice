@@ -12,7 +12,8 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="update_profile">
         <div class="mb-3"><label for="profName" class="form-label small fw-semibold">Full Name</label><input id="profName" name="full_name" type="text" class="form-control" required value="{{ current_user.full_name }}"></div>
-        <div class="mb-3"><label for="profEmail" class="form-label small fw-semibold">Email Address</label><input id="profEmail" name="email" type="email" class="form-control" required value="{{ current_user.email }}"></div>
+        <div class="mb-3"><label for="profEmail" class="form-label small fw-semibold">Email / Google ID</label><input id="profEmail" name="email" type="email" class="form-control" required value="{{ current_user.email }}"></div>
+        <div class="mb-3"><label for="profPhone" class="form-label small fw-semibold">Mobile Number (for phone login)</label><input id="profPhone" name="phone" type="tel" class="form-control" value="{{ current_user.phone or '' }}" placeholder="+91 98765 43210"></div>
         <div class="row g-2 mb-3 small">
           <div class="col-6"><strong>Role:</strong> {{ current_user.role|title }}</div>
           <div class="col-6"><strong>Plan:</strong> {{ current_user.plan }}</div>
