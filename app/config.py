@@ -104,6 +104,17 @@ class Config:
     PRIMARY_DOMAIN = os.environ.get("PRIMARY_DOMAIN", "deepinvoice.in")
     SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "deepgroupshq@gmail.com")
 
+    # Firebase Web SDK (public client identifiers — overridable via env vars)
+    FIREBASE_CONFIG = {
+        "apiKey": os.environ.get("FIREBASE_API_KEY", "AIzaSyBr9xVmup0pYTe4w10EqbhWJBG9W04qflQ"),
+        "authDomain": os.environ.get("FIREBASE_AUTH_DOMAIN", "deep-invoice-2a841.firebaseapp.com"),
+        "projectId": os.environ.get("FIREBASE_PROJECT_ID", "deep-invoice-2a841"),
+        "storageBucket": os.environ.get("FIREBASE_STORAGE_BUCKET", "deep-invoice-2a841.firebasestorage.app"),
+        "messagingSenderId": os.environ.get("FIREBASE_MESSAGING_SENDER_ID", "348858797924"),
+        "appId": os.environ.get("FIREBASE_APP_ID", "1:348858797924:web:92f083f78bcced0eb17471"),
+        "measurementId": os.environ.get("FIREBASE_MEASUREMENT_ID", "G-51YCQCC0WQ"),
+    }
+
 
 class ProductionConfig(Config):
     DEBUG = False

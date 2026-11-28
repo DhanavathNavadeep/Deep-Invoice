@@ -169,6 +169,7 @@ def create_app(config_class=Config):
             "user_businesses": user_businesses,
             "unread_notif_count": unread_count,
             "platform_settings": platform,
+            "firebase_config": app.config.get("FIREBASE_CONFIG"),
             "current_year": datetime.now().year,
         }
 

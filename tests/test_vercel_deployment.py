@@ -63,8 +63,11 @@ print("VERCEL_SIM_OK")
 def test_production_like_e2e_routes_assets_invoice_edit_pdf_and_reports(client, app):
     https_headers = {"X-Forwarded-Proto": "https"}
 
-    # 1. Homepage & static CSS/JS/Logo load cleanly
-    assert client.get("/", headers=https_headers).status_code == 200
+    # 1. Homepage & static CSS/JS/Logo load cleanly (plus Firebase Analytics Web SDK)
+    home = client.get("/", headers=https_headers)
+    assert home.status_code == 200
+    assert b"firebasejs/13.4.0/firebase-app.js" in home.data
+    assert b"deep-invoice-2a841" in home.data
     assert client.get("/health", headers=https_headers).status_code == 200
     css = client.get("/static/css/style.css", headers=https_headers)
     assert css.status_code == 200 and b"--di-navy" in css.data
