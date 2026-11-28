@@ -3,6 +3,8 @@ from datetime import timedelta
 
 
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+RUNTIME_BASE = "/tmp/deep_invoice" if IS_VERCEL else BASE_DIR
 
 
 def _resolve_database_uri() -> str:
@@ -11,7 +13,7 @@ def _resolve_database_uri() -> str:
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
         return url
-    instance_dir = os.path.join(BASE_DIR, "instance")
+    instance_dir = os.path.join(RUNTIME_BASE, "instance")
     os.makedirs(instance_dir, exist_ok=True)
     return "sqlite:///" + os.path.join(instance_dir, "deep_invoice.db").replace("\\", "/")
 
@@ -48,11 +50,19 @@ class Config:
     FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "false").lower() == "true"
     PREFERRED_URL_SCHEME = "https" if FORCE_HTTPS else "http"
 
-    # Uploads, Receipts, Backups, Logs
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, "app", "static", "uploads")
-    RECEIPT_FOLDER = os.path.join(BASE_DIR, "instance", "receipts")
-    BACKUP_FOLDER = os.path.join(BASE_DIR, "backups")
-    LOG_FOLDER = os.path.join(BASE_DIR, "logs")
+    # Uploads, Receipts, Backups, Logs (uses /tmp when deployed on Vercel serverless)
+    UPLOAD_FOLDER = (
+        os.path.join(RUNTIME_BASE, "uploads")
+        if IS_VERCEL
+        else os.path.join(BASE_DIR, "app", "static", "uploads")
+    )
+    RECEIPT_FOLDER = (
+        os.path.join(RUNTIME_BASE, "receipts")
+        if IS_VERCEL
+        else os.path.join(BASE_DIR, "instance", "receipts")
+    )
+    BACKUP_FOLDER = os.path.join(RUNTIME_BASE, "backups")
+    LOG_FOLDER = os.path.join(RUNTIME_BASE, "logs")
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024  # 6 MB max request
     ALLOWED_LOGO_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
     ALLOWED_RECEIPT_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "pdf"}

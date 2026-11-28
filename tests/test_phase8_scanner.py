@@ -361,6 +361,11 @@ def test_cross_device_host_and_password_masking_controls(client):
     assert b"logoWelcomeStage" in home.data
     assert b"logoWelcomeNextBtn" in home.data
     assert b"Next" in home.data
+    assert "camera=(self)" in home.headers.get("Permissions-Policy", "")
+
+    # Verify Vercel WSGI entrypoint exposes Flask app
+    from api.index import app as vercel_app
+    assert vercel_app is not None
 
 
 def test_invoice_auto_send_mail_whatsapp_sms_and_portal(client, app):
