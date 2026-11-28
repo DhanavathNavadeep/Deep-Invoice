@@ -7,6 +7,8 @@ class DeepScannerController {
     this.torchBtn = opts.torchBtn;
     this.statusEl = opts.statusEl;
     this.soundToggle = opts.soundToggle;
+    this.fileInput = opts.fileInput;
+    this.photoBtn = opts.photoBtn;
     this.onScan = opts.onScan;
 
     this.qr = null;
@@ -18,6 +20,16 @@ class DeepScannerController {
     if (this.startBtn) this.startBtn.addEventListener('click', () => this.start());
     if (this.stopBtn) this.stopBtn.addEventListener('click', () => this.stop());
     if (this.torchBtn) this.torchBtn.addEventListener('click', () => this.toggleTorch());
+    if (this.photoBtn && this.fileInput) {
+      this.photoBtn.addEventListener('click', () => this.fileInput.click());
+      this.fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          this.scanImageFile(file);
+          this.fileInput.value = '';
+        }
+      });
+    }
     if (this.cameraSelect) {
       this.cameraSelect.addEventListener('change', () => {
         if (this.running) {
@@ -57,14 +69,21 @@ class DeepScannerController {
     }
     if (this.running) return;
 
-    try {
-      const devices = await Html5Qrcode.getCameras();
-      if (!devices || devices.length === 0) {
-        this.setStatus('No camera detected. Please use manual code entry or product search.', 'warning');
-        return;
-      }
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      this.setStatus(
+        'Live video stream requires HTTPS or localhost. On mobile HTTP, tap "Photo / Image" to snap a QR/barcode photo, or enter the code manually.',
+        'warning'
+      );
+      return;
+    }
 
-      if (this.cameraSelect && this.cameraSelect.options.length <= 1) {
+    try {
+      let devices = [];
+      try {
+        devices = await Html5Qrcode.getCameras();
+      } catch (_) {}
+
+      if (this.cameraSelect && devices && devices.length > 0 && this.cameraSelect.options.length <= 1) {
         this.cameraSelect.innerHTML = '';
         let preferredIdx = 0;
         devices.forEach((dev, idx) => {
@@ -131,6 +150,42 @@ class DeepScannerController {
       }
     } catch (_) {
       this.setStatus('Flashlight control is unavailable on this browser.', 'info');
+    }
+  }
+
+  async scanImageFile(file) {
+    if (typeof Html5Qrcode === 'undefined') {
+      this.setStatus('Scanner library unavailable. Enter the code manually below.', 'warning');
+      return;
+    }
+    if (this.running) {
+      await this.stop();
+    }
+    try {
+      this.setStatus('Decoding QR / barcode from image...', 'info');
+      const qrFile = new Html5Qrcode(this.readerId);
+      let decodedText = '';
+      let fmtName = 'IMAGE';
+      if (typeof qrFile.scanFileV2 === 'function') {
+        const res = await qrFile.scanFileV2(file, false);
+        decodedText = res?.decodedText || '';
+        fmtName = res?.result?.format?.formatName || 'IMAGE';
+      } else {
+        decodedText = await qrFile.scanFile(file, false);
+      }
+      try { await qrFile.clear(); } catch (_) {}
+      if (decodedText) {
+        this.playBeep();
+        if (typeof window.deepTrackEvent === 'function') {
+          window.deepTrackEvent('qr_barcode_scanned', { format: fmtName });
+        }
+        this.setStatus(`Decoded (${fmtName}): ${decodedText}`, 'success');
+        if (this.onScan) this.onScan(decodedText, fmtName);
+      } else {
+        this.setStatus('Could not detect a QR code or barcode in that image. Try a clearer photo or enter manually.', 'warning');
+      }
+    } catch (_) {
+      this.setStatus('No QR code or barcode found in that photo. Ensure good lighting or enter code manually.', 'warning');
     }
   }
 

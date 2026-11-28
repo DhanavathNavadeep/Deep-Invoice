@@ -230,6 +230,10 @@ def test_invoice_scanner_ui_stock_guard_scan_history_and_isolation(client, app):
     assert b"Scan Product" in inv_page.data
     assert b"Scan Service" in inv_page.data
     assert b"Search Manually" in inv_page.data
+    assert b"invPhotoScanBtn" in inv_page.data
+    sc_hub = client.get("/scanner/")
+    assert sc_hub.status_code == 200
+    assert b"hubPhotoScanBtn" in sc_hub.data and b'capture="environment"' in sc_hub.data
 
     p_resp = client.post(
         "/scanner/api/quick-create",

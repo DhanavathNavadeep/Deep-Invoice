@@ -407,6 +407,8 @@ document.addEventListener('DOMContentLoaded', () => {
           startBtn: document.getElementById('invStartCamBtn'),
           stopBtn: document.getElementById('invStopCamBtn'),
           torchBtn: document.getElementById('invTorchBtn'),
+          photoBtn: document.getElementById('invPhotoScanBtn'),
+          fileInput: document.getElementById('invFileInput'),
           statusEl: document.getElementById('invCamStatus'),
           onScan: (code, fmtName) => performCodeLookup(code, fmtName),
         })
