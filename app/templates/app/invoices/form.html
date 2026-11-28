@@ -21,6 +21,7 @@
 </div>
 
 <form id="invoiceForm" method="post" data-loading="true"
+      data-track-event="invoice_saved"
       data-seller-state="{{ (invoice.seller_state if invoice else biz.state) or '' }}"
       data-default-tax="{{ biz.default_tax_rate or '18.00' }}"
       data-allow-overselling="{{ '1' if biz.allow_overselling else '0' }}"

@@ -1,16 +1,32 @@
 {% if firebase_config and firebase_config.apiKey and firebase_config.projectId %}
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+  import { getAnalytics, isSupported, logEvent } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
 
   const firebaseConfig = {{ firebase_config | tojson }};
+  const pendingEvents = [];
+  let analyticsInstance = null;
+
+  window.deepTrackEvent = (eventName, params = {}) => {
+    if (!eventName) return;
+    if (analyticsInstance) {
+      try { logEvent(analyticsInstance, eventName, params); } catch (_) {}
+    } else if (pendingEvents.length < 25) {
+      pendingEvents.push([eventName, params]);
+    }
+  };
+
   try {
     const firebaseApp = initializeApp(firebaseConfig);
     window.deepFirebaseApp = firebaseApp;
     isSupported()
       .then((supported) => {
         if (supported && firebaseConfig.measurementId) {
-          getAnalytics(firebaseApp);
+          analyticsInstance = getAnalytics(firebaseApp);
+          while (pendingEvents.length > 0) {
+            const [name, params] = pendingEvents.shift();
+            try { logEvent(analyticsInstance, name, params); } catch (_) {}
+          }
         }
       })
       .catch(() => {});

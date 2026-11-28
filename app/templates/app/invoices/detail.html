@@ -63,16 +63,16 @@
       </select>
     </form>
 
-    <a href="{{ url_for('invoices.download_pdf', invoice_id=invoice.id, template=preview_tpl) }}" class="btn btn-electric btn-sm px-3">
+    <a href="{{ url_for('invoices.download_pdf', invoice_id=invoice.id, template=preview_tpl) }}" class="btn btn-electric btn-sm px-3" data-track-event="pdf_downloaded">
       <i class="bi bi-file-earmark-pdf me-1"></i> PDF
     </a>
     <a href="{{ url_for('invoices.print_invoice', invoice_id=invoice.id, template=preview_tpl) }}" target="_blank" class="btn btn-outline-secondary btn-sm rounded-3">
       <i class="bi bi-printer me-1"></i> Print
     </a>
-    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm rounded-3" title="Share via WhatsApp">
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm rounded-3" title="Share via WhatsApp" data-track-event="whatsapp_shared">
       <i class="bi bi-whatsapp me-1"></i> WhatsApp
     </a>
-    <a href="{{ sms_url }}" class="btn btn-outline-primary btn-sm rounded-3" title="Send via Mobile SMS / Messages">
+    <a href="{{ sms_url }}" class="btn btn-outline-primary btn-sm rounded-3" title="Send via Mobile SMS / Messages" data-track-event="sms_shared">
       <i class="bi bi-chat-dots me-1"></i> Messages
     </a>
     <button type="button" id="nativeShareInvBtn" class="btn btn-outline-secondary btn-sm rounded-3 d-none" title="Share on Device">

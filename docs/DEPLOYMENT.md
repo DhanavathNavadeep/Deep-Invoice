@@ -51,6 +51,11 @@ Configure these variables in your hosting dashboard before launching:
 2. `vercel.json` routes all requests to `api/index.py`, and `app/config.py` automatically uses `/tmp/deep_invoice` for writable paths on serverless.
 3. Set `SECRET_KEY` and an external PostgreSQL `DATABASE_URL` in Vercel Environment Variables for persistent data across cold starts.
 
+### Firebase Analytics & Authorized Domains (`deep-invoice-2a841`)
+1. Client-side Firebase Web SDK (`13.4.0`) + Google Analytics (`G-51YCQCC0WQ`) are loaded automatically across public and dashboard templates (`app/templates/partials/firebase_analytics.html`), tracking billing events (`welcome_next_click`, `login_attempt`, `sign_up_attempt`, `invoice_saved`, `pdf_downloaded`, `whatsapp_shared`, `sms_shared`, `qr_barcode_scanned`).
+2. Optionally override values with `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MEASUREMENT_ID`, etc.
+3. After deploying to Vercel, add your `*.vercel.app` and `deepinvoice.in` domains in Firebase Console if enabling Firebase Authentication later.
+
 ---
 
 ## 4. Custom Domain, DNS & SSL (`deepinvoice.in`)

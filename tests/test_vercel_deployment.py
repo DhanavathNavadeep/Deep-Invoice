@@ -68,6 +68,8 @@ def test_production_like_e2e_routes_assets_invoice_edit_pdf_and_reports(client, 
     assert home.status_code == 200
     assert b"firebasejs/13.4.0/firebase-app.js" in home.data
     assert b"deep-invoice-2a841" in home.data
+    assert b"deepTrackEvent" in home.data
+    assert b'data-track-event="welcome_next_click"' in home.data
     assert client.get("/health", headers=https_headers).status_code == 200
     css = client.get("/static/css/style.css", headers=https_headers)
     assert css.status_code == 200 and b"--di-navy" in css.data
@@ -169,6 +171,9 @@ def test_production_like_e2e_routes_assets_invoice_edit_pdf_and_reports(client, 
         follow_redirects=True,
     )
     assert edit_res.status_code == 200 and b"Cloud Architecture Audit Updated" in edit_res.data
+    assert b'data-track-event="pdf_downloaded"' in edit_res.data
+    assert b'data-track-event="whatsapp_shared"' in edit_res.data
+    assert b'data-track-event="sms_shared"' in edit_res.data
 
     pdf_res = client.get(f"/invoices/{inv_id}/pdf")
     assert pdf_res.status_code == 200 and pdf_res.data.startswith(b"%PDF")

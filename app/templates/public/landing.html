@@ -22,7 +22,8 @@
       <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
         <a id="logoWelcomeNextBtn"
            href="{{ url_for('dashboard.index') if current_user.is_authenticated else url_for('auth.login') }}"
-           class="btn btn-electric btn-lg px-4 py-2">
+           class="btn btn-electric btn-lg px-4 py-2"
+           data-track-event="welcome_next_click">
           Next <i class="bi bi-arrow-right ms-1"></i>
         </a>
         <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light px-3 py-2 rounded-3">

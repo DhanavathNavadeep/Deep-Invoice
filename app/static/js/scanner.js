@@ -100,6 +100,9 @@ class DeepScannerController {
           this.lastTime = now;
           this.playBeep();
           const fmtName = decodedResult?.result?.format?.formatName || '';
+          if (typeof window.deepTrackEvent === 'function') {
+            window.deepTrackEvent('qr_barcode_scanned', { format: fmtName || 'unknown' });
+          }
           if (this.onScan) this.onScan(decodedText, fmtName);
         },
         () => {}

@@ -110,4 +110,16 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (_) {}
     });
   }, 6000);
+
+  // Declarative Firebase Analytics event tracking hook
+  document.querySelectorAll('[data-track-event]').forEach((el) => {
+    const evtName = el.getAttribute('data-track-event');
+    const evtLabel = el.getAttribute('data-track-label') || '';
+    const domEvt = el.tagName === 'FORM' ? 'submit' : 'click';
+    el.addEventListener(domEvt, () => {
+      if (typeof window.deepTrackEvent === 'function' && evtName) {
+        window.deepTrackEvent(evtName, evtLabel ? { label: evtLabel } : {});
+      }
+    });
+  });
 });
