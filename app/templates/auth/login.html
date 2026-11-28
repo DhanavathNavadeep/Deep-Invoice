@@ -7,94 +7,36 @@
       <div class="text-center mb-4">
         <img src="{{ url_for('static', filename='assets/logo/deep-invoice-logo.png') }}" alt="DEEP INVOICE" class="brand-logo-img mx-auto mb-3" style="height: 76px;">
         <h2 class="fw-bold text-navy mb-1">Welcome Back</h2>
-        <p class="small text-muted mb-0">Sign in with Google, Google ID / Email, or Mobile Phone</p>
+        <p class="small text-muted mb-0">Sign in to your DEEP INVOICE workspace</p>
       </div>
-
-      <div id="firebaseAuthBridge" data-auth-url="{{ url_for('auth.firebase_login') }}"></div>
-      <div id="firebaseAuthStatus" class="alert d-none" role="alert"></div>
-
-      <!-- One-Click Google Login -->
-      <div class="d-grid mb-3">
-        <button type="button" id="googleLoginBtn" class="btn btn-outline-dark py-2 fw-semibold d-flex align-items-center justify-content-center gap-2 google-signin-btn rounded-3">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z"/></svg>
-          Continue with Google
-        </button>
-      </div>
-
-      <div class="d-flex align-items-center gap-2 text-muted small my-3">
-        <hr class="flex-grow-1 my-0"><span>OR SIGN IN MANUALLY</span><hr class="flex-grow-1 my-0">
-      </div>
-
-      <!-- Switch between Manual Email/Google ID/Mobile Password vs Mobile OTP -->
-      <ul class="nav nav-pills nav-fill small bg-light p-1 rounded-3 mb-3" id="loginModeTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active py-1" id="tab-manual-btn" data-bs-toggle="pill" data-bs-target="#tabManual" type="button" role="tab">
-            Google ID / Email / Phone
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link py-1" id="tab-otp-btn" data-bs-toggle="pill" data-bs-target="#tabPhoneOtp" type="button" role="tab">
-            Mobile Phone OTP
-          </button>
-        </li>
-      </ul>
-
-      <div class="tab-content">
-        <div class="tab-pane fade show active" id="tabManual" role="tabpanel">
-          <form method="post" data-loading="true" autocomplete="off" data-track-event="login_attempt">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="mb-3">
-              <label for="loginEmail" class="form-label fw-semibold">Email, Google ID, or Mobile Number</label>
-              <input id="loginEmail" name="email" type="text" class="form-control" required autofocus autocomplete="username" placeholder="name@gmail.com or +919876543210">
-            </div>
-            <div class="mb-3">
-              <div class="d-flex justify-content-between align-items-center">
-                <label for="loginPassword" class="form-label fw-semibold">Password</label>
-                <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">Forgot password?</a>
-              </div>
-              <div class="input-group">
-                <input id="loginPassword" name="password" type="password" class="form-control" required autocomplete="new-password" placeholder="Enter your password">
-                <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="loginPassword" aria-label="Show password" title="Show or hide password">
-                  <i class="bi bi-eye"></i>
-                </button>
-              </div>
-            </div>
-            <div class="form-check mb-4">
-              <input class="form-check-input" type="checkbox" id="rememberMe" name="remember">
-              <label class="form-check-label small" for="rememberMe">Keep me signed in for 14 days</label>
-            </div>
-            <button type="submit" class="btn btn-electric w-100 py-2">Sign In</button>
-          </form>
+      <form method="post" data-loading="true" autocomplete="off" data-track-event="login_attempt">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="loginEmail" class="form-label fw-semibold">Email Address</label>
+          <input id="loginEmail" name="email" type="email" class="form-control" required autofocus autocomplete="username" placeholder="you@business.com">
         </div>
-
-        <div class="tab-pane fade" id="tabPhoneOtp" role="tabpanel">
-          <div class="mb-3">
-            <label for="otpPhoneInput" class="form-label fw-semibold">Mobile Phone Number</label>
-            <div class="input-group">
-              <input id="otpPhoneInput" type="tel" class="form-control" placeholder="+91 98765 43210">
-              <button type="button" id="sendPhoneOtpBtn" class="btn btn-navy">Send OTP</button>
-            </div>
-            <div class="form-text small">Enter 10-digit Indian mobile or include +country code.</div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label for="loginPassword" class="form-label fw-semibold">Password</label>
+            <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">Forgot password?</a>
           </div>
-          <div id="otpCodeGroup" class="d-none">
-            <div class="mb-3">
-              <label for="otpCodeInput" class="form-label fw-semibold">6-Digit OTP Code</label>
-              <input id="otpCodeInput" type="text" inputmode="numeric" maxlength="6" class="form-control" placeholder="123456">
-            </div>
-            <button type="button" id="verifyPhoneOtpBtn" class="btn btn-electric w-100 py-2">Verify OTP &amp; Sign In</button>
+          <div class="input-group">
+            <input id="loginPassword" name="password" type="password" class="form-control" required autocomplete="new-password" placeholder="Enter your password">
+            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="loginPassword" aria-label="Show password" title="Show or hide password">
+              <i class="bi bi-eye"></i>
+            </button>
           </div>
-          <div id="phoneRecaptchaContainer"></div>
         </div>
-      </div>
-
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="rememberMe" name="remember">
+          <label class="form-check-label small" for="rememberMe">Keep me signed in for 14 days</label>
+        </div>
+        <button type="submit" class="btn btn-electric w-100 py-2">Sign In</button>
+      </form>
       <div class="text-center small text-muted mt-4">
         New to DEEP INVOICE? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a free account</a>
       </div>
     </div>
   </div>
 </section>
-{% endblock %}
-
-{% block scripts %}
-<script type="module" src="{{ url_for('static', filename='js/auth_firebase.js') }}"></script>
 {% endblock %}
